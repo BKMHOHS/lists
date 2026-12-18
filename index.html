@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Lists</title>
+<meta name="claude:search" content="A personal checklist app for a phone. Lists are sorted alphabetically and fill with blue as their items get checked off; each list holds items that can open into a dropdown of smaller parts. A timeline goes from year to quarter to week, newest week on top, each week showing how many things were done and whether it has notes; tapping a week shows its seven days and what was checked off from which list. Every change asks a quick addition question first. Similar to a to-do list, habit tracker, task log or weekly journal.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101318" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e5be0'/%3E%3Cpath d='M18 33l9 9 19-20' stroke='white' stroke-width='7' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101318);--ink:light-dark(#14171c,#eceef2);--muted:light-dark(#69717d,#9aa3af);--line:light-dark(#cdd3db,#3b424d);--boxl:light-dark(#8a939f,#7b8593);--rule:light-dark(#e5e8ed,#262b33);--soft:light-dark(#f1f3f6,#1a1e25);--accent:light-dark(#1e5be0,#6e9cff);--on-accent:light-dark(#fff,#0a0f1c);--fill:light-dark(#d8e5ff,#1d3260);--fill-done:light-dark(#b9d0ff,#27498f);--danger:light-dark(#cf2a1d,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{max-width:600px;margin:0 auto;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px 20px;background:var(--bg)}
+.bar h1{flex:1;margin:0;padding:10px 0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.bar.sub{padding-left:4px}
+.bar.sub h1{font-size:22px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hp{padding:0 12px 0 4px;color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+.ib{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--muted)}
+.ib:active{background:var(--soft)}
+.ib svg{width:24px;height:24px}
+.prog{height:4px;margin:0 20px 12px;border-radius:2px;background:var(--rule);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .35s}
+.wrap{padding:4px 16px}
+.empty{margin:0;padding:32px 0 12px;color:var(--muted);text-align:center}
+.add{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin-top:12px;padding:0 18px;border:1.5px dashed var(--line);border-radius:14px;color:var(--muted);font-weight:500}
+.add svg{width:22px;height:22px}
+.add:active{background:var(--soft)}
+</style>
+<div id="app"><header class="bar"><h1>Lists</h1></header></div>
+
+<style>
+.lists{display:flex;flex-direction:column;gap:10px}
+.card{position:relative;display:flex;align-items:center;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.card .fill{position:absolute;inset:0 auto 0 0;background:var(--fill);transition:width .4s}
+.card.full .fill{background:var(--fill-done)}
+.open{position:relative;flex:1;display:flex;align-items:center;gap:12px;min-height:62px;padding:12px 4px 12px 18px;text-align:left}
+.open b{flex:1;font-weight:600;overflow-wrap:anywhere}
+.open span{color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+.card .ib{position:relative;margin-right:4px}
+</style>
+
+<style>
+:root{--x0:46px;--px:72px}
+.tree,.parts{list-style:none;margin:0;padding:0}
+.tree{border:1px solid var(--rule);border-radius:14px;padding:4px 0}
+.tree li{position:relative}
+.tree>li::before,.parts::before,.parts>li::before,.parts>li::after{content:"";position:absolute;left:var(--x0);background:var(--line)}
+.tree>li::before{width:2px;top:0;bottom:0}
+.tree>li:first-child::before{top:26px}
+.tree>li:last-child::before{bottom:auto;height:26px}
+.tree>li:only-child::before{display:none}
+.parts{position:relative}
+.parts::before{width:2px;top:-13px;height:13px}
+.parts>li::before{width:2px;top:0;bottom:0}
+.parts>li:last-child::before{bottom:auto;height:27px}
+.parts>li::after{height:2px;top:25px;width:calc(var(--px) - var(--x0))}
+.row{display:flex;align-items:flex-start;padding:13px 4px 13px 8px}
+.part>.row{padding-left:var(--px)}
+.tw,.sp{flex:none;width:26px;height:26px}
+.tw{position:relative;display:grid;place-items:center;color:var(--muted)}
+.tw::after{content:"";position:absolute;inset:-9px -4px -9px -8px}
+.tw svg{width:18px;height:18px;transition:transform .2s}
+.shut>.row .tw svg{transform:rotate(-90deg)}
+.box{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--boxl);border-radius:7px;background:var(--bg);transition:background .15s,border-color .15s}
+.box::after{content:"";position:absolute;inset:-10px}
+.box svg{width:18px;height:18px}
+.box.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.box.half{border-color:var(--accent);color:var(--accent)}
+.tx{flex:1;margin-left:12px;padding-top:1px;line-height:24px;overflow-wrap:anywhere}
+.tx.done{color:var(--muted);text-decoration:line-through}
+.tx.tap{cursor:pointer}
+.ct{display:inline-block;margin-left:8px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.row .ib{margin:-9px 0 -9px 4px}
+</style>
+
+<style>
+.lead{margin:0 4px 14px;color:var(--muted)}
+.yc{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;padding:12px 18px;border:1px solid var(--rule);border-radius:14px;text-align:left}
+.yc b{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.yc span{color:var(--muted);font-size:15px}
+.yc.has{background:var(--fill);border-color:transparent}
+:root{--warn:light-dark(#b45309,#f5a524)}
+.yc.now{border:2px solid var(--accent)}
+.ib:disabled{opacity:.3;cursor:default}
+.bang{font-size:28px;font-weight:800;line-height:1;color:var(--warn)}
+.ib .bang{font-size:22px}
+#app.v-tq{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding-bottom:0}
+#app.v-tq main{flex:1;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:16px}
+.weeks{display:flex;flex-direction:column;gap:10px}
+.wk{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.wk.now{border:2px solid var(--accent)}
+.wk-open{flex:1;display:flex;align-items:stretch;text-align:left}
+.wk-name{flex:1;padding:12px 16px}
+.wk-name b{display:block;font-size:22px;line-height:1.2;font-weight:650}
+.wk-name span{color:var(--muted);font-size:14px}
+.wk-n{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;border-left:1.5px solid var(--line)}
+.wk-n b{font-size:22px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums}
+.wk-n span{color:var(--muted);font-size:12px}
+.wk-note{flex:none;display:grid;place-items:center;width:64px;border-left:1.5px solid var(--line);color:var(--accent)}
+.wk-note svg{width:26px;height:26px}
+.wk-open:active,.wk-note:active{background:var(--soft)}
+.qbar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:6px;padding:10px 16px calc(14px + env(safe-area-inset-bottom)) 4px;border-top:2px solid var(--ink);background:var(--bg)}
+.qbar h1{flex:1;margin:0;font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.qnote{flex:none;display:grid;place-items:center;width:60px;height:52px;border:1.5px solid var(--line);border-radius:12px;color:var(--accent)}
+.qnote svg{width:28px;height:28px}
+.qnote:active{background:var(--soft)}
+.nb{min-height:120px;padding:16px;border:1px solid var(--rule);border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.nb.blank{color:var(--muted)}
+.nmeta{margin:8px 4px 0;color:var(--muted);font-size:13px}
+textarea.in.ned{min-height:45vh;margin-top:0;font:17px/1.5 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+.btn.full{display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.full svg{width:20px;height:20px}
+.ns{margin-bottom:24px}
+.nh{display:flex;align-items:flex-start;gap:12px;margin:0 4px 10px}
+.nh>div{flex:1}
+.nh h2{margin:0;font-size:20px;line-height:1.25;font-weight:650}
+.nh p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.nedit{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:20px;background:var(--fill);color:var(--ink);font-size:15px;font-weight:600}
+.nedit svg{width:18px;height:18px}
+.nedit:active{background:var(--fill-done)}
+.days{list-style:none;margin:0;padding:0 0 0 2px}
+.day{display:flex;gap:10px}
+.dt{flex:none;width:40px;padding-top:6px;text-align:right;line-height:1.15}
+.dt b{display:block;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.dt span{color:var(--muted);font-size:12px}
+.rail{position:relative;flex:none;width:14px}
+.rail::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:var(--line)}
+.day:first-child .rail::before{top:15px}
+.day:last-child .rail::before{bottom:auto;height:15px}
+.rail::after{content:"";position:absolute;left:1px;top:9px;width:12px;height:12px;border:2px solid var(--line);border-radius:50%;background:var(--bg)}
+.day.has .rail::after{border-color:var(--accent);background:var(--accent)}
+.day.today .rail::after{box-shadow:0 0 0 4px var(--fill)}
+.day.today .dt b{color:var(--accent)}
+.day.fut{opacity:.45}
+.dy{flex:1;min-height:46px;padding:6px 0 12px}
+.task{padding-bottom:10px}
+.tn{display:flex;align-items:baseline;gap:10px;font-weight:550}
+.tn span{flex:1;overflow-wrap:anywhere}
+.tn time{flex:none;color:var(--muted);font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
+.tk{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;color:var(--muted);font-size:13px}
+.pill{padding:2px 9px;border-radius:999px;background:var(--fill);color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.none{margin:0;padding-top:3px;color:var(--muted);font-size:14px}
+</style>
+
+<style>
+#ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgb(8 10 14/.5);animation:fd .15s}
+#ov[hidden]{display:none}
+#sh{width:100%;max-width:380px;max-height:100%;overflow:auto;padding:22px 20px 16px;border-radius:20px;background:var(--bg);box-shadow:0 16px 48px rgb(0 0 0/.3);animation:pp .18s}
+#sh h2{margin:0;font-size:20px;line-height:1.25;font-weight:650;overflow-wrap:anywhere}
+#sh .msg{margin:6px 0 0;color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.in{display:block;width:100%;margin-top:14px;padding:12px 14px;border:1.5px solid var(--rule);border-radius:12px;background:var(--soft);outline:none;font-size:17px}
+.in:focus{border-color:var(--accent)}
+textarea.in{min-height:130px;resize:vertical;font:13px/1.4 ui-monospace,monospace}
+.math{margin-top:16px;padding:14px;border-radius:14px;background:var(--soft);text-align:center}
+.math b{display:block;font-weight:600}
+.eq{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:24px;font-variant-numeric:tabular-nums}
+.eq input{width:80px;padding:8px;border:1.5px solid var(--rule);border-radius:12px;background:var(--bg);outline:none;text-align:center;font-size:24px}
+.eq input:focus{border-color:var(--accent)}
+.err{min-height:20px;margin:8px 0 0;color:var(--danger);font-size:14px;text-align:center}
+.acts{display:flex;gap:10px;margin-top:6px}
+.acts.gap{margin-top:14px}
+.btn{flex:1;min-height:48px;border-radius:12px;background:var(--soft);font-weight:600}
+.btn.go{background:var(--accent);color:var(--on-accent)}
+.btn.bad{background:var(--danger);color:#fff}
+.btn.full{width:100%;margin-top:10px}
+.menu{margin-top:10px}
+.mi{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 8px;border-radius:10px;text-align:left}
+.mi svg{width:22px;height:22px;color:var(--muted)}
+.mi.bad,.mi.bad svg{color:var(--danger)}
+.mi:active{background:var(--soft)}
+.note{margin:8px 0 2px;color:var(--muted);font-size:14px}
+.shake{animation:sk .35s}
+@keyframes sk{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+@keyframes pp{from{transform:scale(.96);opacity:0}}
+@keyframes fd{from{opacity:0}}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:30;max-width:calc(100% - 32px);padding:12px 16px;border-radius:12px;background:light-dark(#1d2128,#eceef2);color:light-dark(#fff,#14171c);font-size:15px;text-align:center;opacity:0;transform:translate(-50%,16px);transition:.25s;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file" accept=".json,application/json,text/plain" hidden>
+
+<script>
+{
+const KEY = 'lists-app-v1';
+const $app = document.getElementById('app');
+const $ov = document.getElementById('ov');
+const $sh = document.getElementById('sh');
+const $toast = document.getElementById('toast');
+const $file = document.getElementById('file');
+const inClaude = !!(window.claude && typeof window.claude.use === 'function');
+let downloads = null;
+
+const I = {
+  more: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  dash: '<svg viewBox="0 0 24 24"><path d="M7 12h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  tri: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z" fill="currentColor"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zm9.5-13.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  load: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  paste: '<svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM8 5H5v16h14V5h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  left: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  note: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  demo: '<svg viewBox="0 0 24 24"><path d="M4 6h9M4 12h9M4 18h6m6-4 2.5 2.5L22 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const q = s => '\u201c' + s + '\u201d';
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const pad = n => String(n).padStart(2, '0');
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
+
+/* ---------- data ---------- */
+/* Demo: example lists plus about two months of example check-offs, all marked demo so they can be removed in one go. */
+function rng(s) {
+  return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function demoData() {
+  const R = rng(20261217), mins = n => Math.floor(R() * n);
+  const mk = (name, items) => ({ id: uid(), name, demo: true, items: items.map(([text, done, parts]) => ({ id: uid(), text, done: !!done, open: true, parts: (parts || []).map(([t, d]) => ({ id: uid(), text: t, done: !!d })) })) });
+  const lists = [
+    mk('Groceries', [['Milk', 1], ['Eggs', 1], ['Bread'], ['Coffee', 1], ['Fruit', 0, [['Apples', 1], ['Bananas']]], ['Pasta']]),
+    mk('Gym', [['Push day', 0, [['Bench press', 1], ['Shoulder press', 1], ['Triceps']]], ['Pull day', 0, [['Rows'], ['Pull-ups'], ['Curls']]], ['Leg day', 0, [['Squats', 1], ['Lunges', 1]]], ['Stretching']]),
+    mk('Morning routine', [['Make bed', 1], ['Drink water', 1], ['10 min reading'], ['Check calendar']]),
+    mk('Semester prep', [['Buy textbooks', 1], ['Set up course folders', 1], ['Read syllabi', 0, [['Finance', 1], ['Statistics', 1], ['Marketing']]], ['Plan weekly schedule']]),
+    mk('Apartment', [['Laundry', 1], ['Vacuum'], ['Take out recycling'], ['Clean kitchen', 0, [['Dishes', 1], ['Counters'], ['Fridge']]]]),
+    mk('Weekend', [['Call home', 1], ['Haircut', 1], ['Return library books', 1]])
+  ];
+  const log = [], nowMs = Date.now(), now = new Date();
+  const add = (day, h, m, ln, it, pt) => {
+    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime();
+    if (at > nowMs) return;
+    const l = lists.find(x => x.name === ln), i = l.items.find(x => x.text === it), p = pt ? i.parts.find(x => x.text === pt) : null;
+    log.push({ at, listId: l.id, list: l.name, itemId: i.id, item: i.text, partId: p ? p.id : '', part: p ? p.text : '', demo: true });
+  };
+  const daysAgo = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
+  const gym = { 1: ['Push day', ['Bench press', 'Shoulder press', 'Triceps']], 3: ['Pull day', ['Rows', 'Pull-ups', 'Curls']], 5: ['Leg day', ['Squats', 'Lunges']] };
+  let week = 0;
+  for (let d = new Date(now.getFullYear(), now.getMonth() - 2, 1); d <= now; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const w = d.getDay();
+    if (w === 0) week++;
+    if (R() < .85) add(d, 7, 5 + mins(30), 'Morning routine', 'Make bed');
+    if (R() < .8) add(d, 7, 40 + mins(15), 'Morning routine', 'Drink water');
+    if (R() < .45) add(d, 8, mins(30), 'Morning routine', '10 min reading');
+    if (R() < .35) add(d, 8, 35 + mins(20), 'Morning routine', 'Check calendar');
+    if (gym[w] && R() < .8) {
+      const m = 30 + mins(20);
+      gym[w][1].forEach((pt, k) => add(d, 17, m + k * 9, 'Gym', gym[w][0], pt));
+      if (R() < .5) add(d, 18, 15 + mins(20), 'Gym', 'Stretching');
+    }
+    if (w === 0) {
+      let m = mins(20);
+      ['Milk', 'Eggs', 'Bread', 'Coffee'].forEach(it => { if (R() < .75) add(d, 11, m += 3 + mins(5), 'Groceries', it); });
+      if (R() < .6) add(d, 11, m += 4, 'Groceries', 'Fruit', 'Apples');
+      if (R() < .5) add(d, 11, m += 2, 'Groceries', 'Fruit', 'Bananas');
+      if (R() < .3) add(d, 11, m += 5, 'Groceries', 'Pasta');
+      if (R() < .55) add(d, 19, mins(50), 'Weekend', 'Call home');
+    }
+    if (w === 6 && R() < .8) add(d, 10, 10 + mins(40), 'Apartment', 'Laundry');
+    if (w === 6 && week % 2 === 0 && R() < .7) add(d, 13, mins(50), 'Apartment', 'Vacuum');
+    if (w === 2 && R() < .85) add(d, 20, mins(50), 'Apartment', 'Take out recycling');
+    if ((w === 1 || w === 4) && R() < .7) add(d, 21, mins(40), 'Apartment', 'Clean kitchen', 'Dishes');
+    if (w === 4 && R() < .4) add(d, 21, 45 + mins(10), 'Apartment', 'Clean kitchen', 'Counters');
+  }
+  add(daysAgo(33), 21, 40, 'Apartment', 'Clean kitchen', 'Fridge');
+  add(daysAgo(19), 14, 20, 'Weekend', 'Haircut');
+  add(daysAgo(11), 16, 5, 'Weekend', 'Return library books');
+  add(daysAgo(6), 15, 30, 'Semester prep', 'Buy textbooks');
+  add(daysAgo(4), 20, 10, 'Semester prep', 'Set up course folders');
+  add(daysAgo(3), 21, 0, 'Semester prep', 'Read syllabi', 'Finance');
+  add(daysAgo(1), 19, 45, 'Semester prep', 'Read syllabi', 'Statistics');
+  log.sort((a, b) => a.at - b.at);
+  const notes = {}, thisMon = mondayOf(now);
+  const note = (back, text) => { const m = addDays(thisMon, -7 * back); notes[dkey(m)] = { text, at: addDays(m, 6).getTime() + 20 * 3600000, demo: true }; };
+  note(1, 'Good week. Made every gym session and finally bought the textbooks.\nNext week: read the rest of the syllabi.');
+  note(2, 'Exam week, so the gym slipped. Kept the morning routine going though.');
+  note(4, 'Started reading for 10 minutes every morning. Want to keep it up.');
+  note(6, 'Busy week. Laundry and groceries both done on the weekend.');
+  note(9, 'First week tracking everything in the app.');
+  const tq = addDays(thisMon, 3);
+  notes[`${tq.getFullYear()}-Q${Math.floor(tq.getMonth() / 3) + 1}-pre`] = { text: 'Goals for this quarter:\n- Gym three times a week\n- Read every morning\n- Get ahead on next semester before it starts', at: addDays(thisMon, -7 * 10).getTime() + 19 * 3600000, demo: true };
+  return { lists, log, notes };
+}
+/* The "List 1 / Thing A" placeholders from the first version, untouched. */
+function isPlaceholder(l) {
+  return !l.demo && /^List [123]$/.test(l.name) && l.items.every(i => /^Thing [A-Z]$/.test(i.text) && i.parts.every(p => /^[A-Z] part \d+$/.test(p.text)));
+}
+function applyDemo() {
+  const ph = new Set(state.lists.filter(isPlaceholder).map(l => l.id)), d = demoData();
+  state.lists = state.lists.filter(l => !ph.has(l.id)).concat(d.lists);
+  state.log = state.log.filter(e => !ph.has(e.listId)).concat(d.log).sort((a, b) => a.at - b.at);
+  Object.keys(d.notes).forEach(k => { if (!state.notes[k]) state.notes[k] = d.notes[k]; });
+}
+function sample() { return demoData(); }
+
+function normalize(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.lists)) return null;
+  const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim();
+  const okId = v => (typeof v === 'string' && /^[a-z0-9]{1,40}$/i.test(v)) ? v : uid();
+  const obj = x => x && typeof x === 'object';
+  return { lists: d.lists.filter(obj).map(l => ({
+    id: okId(l.id),
+    name: str(l.name) || 'Untitled list',
+    ...(l.demo === true ? { demo: true } : {}),
+    items: (Array.isArray(l.items) ? l.items : []).filter(obj).map(i => ({
+      id: okId(i.id),
+      text: str(i.text) || 'Untitled',
+      done: !!i.done,
+      open: i.open !== false,
+      parts: (Array.isArray(i.parts) ? i.parts : []).filter(obj).map(p => ({ id: okId(p.id), text: str(p.text) || 'Untitled', done: !!p.done }))
+    }))
+  })),
+  /* Timeline: one entry each time something is checked off. Saves from before the timeline have none. */
+  log: (Array.isArray(d.log) ? d.log : []).filter(e => obj(e) && Number.isFinite(+e.at)).map(e => ({
+    at: +e.at, listId: str(e.listId), list: str(e.list) || 'Untitled list', itemId: str(e.itemId), item: str(e.item) || 'Untitled', partId: str(e.partId), part: str(e.part),
+    ...(e.demo === true ? { demo: true } : {})
+  })),
+  /* Weekly notes, keyed by the Monday that starts the week. */
+  notes: Object.entries(obj(d.notes) ? d.notes : {}).reduce((out, [k, v]) => {
+    if (/^\d{4}-Q[1-4]$/.test(k)) k += '-pre'; /* a quarter note from before the two sections becomes the pre-quarter notes */
+    if (/^\d{4}-(\d{2}-\d{2}|Q[1-4]-(pre|end))$/.test(k) && !out[k] && obj(v) && typeof v.text === 'string' && v.text.trim()) out[k] = { text: v.text, at: Number.isFinite(+v.at) ? +v.at : 0, ...(v.demo === true ? { demo: true } : {}) };
+    return out;
+  }, {}) };
+}
+
+let canSave = true;
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { canSave = false; return null; }
+  if (!raw) return null;
+  try { const d = normalize(JSON.parse(raw)); if (d) return d; } catch (e) {}
+  try { localStorage.setItem(KEY + '-unreadable-' + Date.now(), raw); } catch (e) {}
+  return null;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); canSave = true; }
+  catch (e) { if (canSave) toast("This browser isn't letting the app save. Use Save backup file to keep your lists."); canSave = false; }
+}
+
+let state = load();
+if (!state) { state = sample(); save(); }
+else if (state.lists.length && state.lists.every(isPlaceholder)) { applyDemo(); save(); }
+/* Demo data loaded before notes existed gets its example notes once. */
+try {
+  if (state.lists.some(l => l.demo) && !localStorage.getItem(KEY + '-demo-notes')) {
+    const dn = demoData().notes;
+    Object.keys(dn).forEach(k => { if (!state.notes[k]) state.notes[k] = dn[k]; });
+    save();
+    localStorage.setItem(KEY + '-demo-notes', '1');
+  }
+} catch (e) {}
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+
+const getList = id => state.lists.find(l => l.id === id);
+const sorted = () => state.lists.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+const itemDone = i => i.parts.length ? i.parts.every(p => p.done) : i.done;
+const itemProg = i => i.parts.length ? i.parts.filter(p => p.done).length / i.parts.length : (i.done ? 1 : 0);
+const listProg = l => l.items.length ? l.items.reduce((s, i) => s + itemProg(i), 0) / l.items.length : 0;
+const pctOf = l => { const x = listProg(l); return x >= 1 ? 100 : Math.floor(x * 100); };
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const timeOf = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+function logDone(l, i, p) {
+  state.log.push({ at: Date.now(), listId: l.id, list: l.name, itemId: i.id, item: i.text, partId: p ? p.id : '', part: p ? p.text : '' });
+}
+/* Unchecking takes back the most recent check-off of that thing. */
+function logUndo(l, i, p) {
+  const pid = p ? p.id : '';
+  for (let k = state.log.length - 1; k >= 0; k--) {
+    const e = state.log[k];
+    if (e.listId === l.id && e.itemId === i.id && e.partId === pid) { state.log.splice(k, 1); return; }
+  }
+}
+/* Show current names if the list or item still exists (so renames carry over), else the names saved at the time. */
+function namesFor(e) {
+  const l = getList(e.listId), i = l ? l.items.find(x => x.id === e.itemId) : null, p = i && e.partId ? i.parts.find(x => x.id === e.partId) : null;
+  return { list: l ? l.name : e.list, item: i ? i.text : e.item, part: e.partId ? (p ? p.text : e.part) : '' };
+}
+
+/* ---------- screens ---------- */
+let view = { name: 'home' };
+
+function homeHTML() {
+  const ls = sorted();
+  const cards = ls.map(l => {
+    const n = pctOf(l), has = l.items.length > 0;
+    return `<div class="card${has && n === 100 ? ' full' : ''}"><span class="fill" style="width:${n}%"></span><button class="open" data-a="open" data-l="${l.id}"><b>${esc(l.name)}</b><span>${has ? n + '%' : 'Empty'}</span></button><button class="ib" data-a="lmenu" data-l="${l.id}" aria-label="Options for ${esc(l.name)}">${I.more}</button></div>`;
+  }).join('');
+  return `<header class="bar"><h1>Lists</h1><button class="ib" data-a="tl" aria-label="Timeline">${I.cal}</button><button class="ib" data-a="app" aria-label="More options">${I.more}</button></header>
+<main class="wrap">${ls.length ? `<div class="lists">${cards}</div>` : '<p class="empty">No lists yet.</p>'}<button class="add" data-a="newlist">${I.plus}<span>New list</span></button></main>`;
+}
+
+function box(on, half, a, iid, pid, label) {
+  return `<button class="box${on ? ' on' : ''}${half ? ' half' : ''}" role="checkbox" aria-checked="${on ? 'true' : half ? 'mixed' : 'false'}" aria-label="${esc(label)}" data-a="${a}" data-i="${iid}"${pid ? ` data-p="${pid}"` : ''}>${on ? I.check : half ? I.dash : ''}</button>`;
+}
+
+function itemHTML(i) {
+  const hp = i.parts.length > 0, d = itemDone(i), dn = i.parts.filter(p => p.done).length, half = hp && !d && dn > 0;
+  const tw = hp ? `<button class="tw" data-a="tog" data-i="${i.id}" aria-expanded="${i.open}" aria-label="${i.open ? 'Hide' : 'Show'} parts">${I.tri}</button>` : '<span class="sp"></span>';
+  const tx = `<span class="tx${d ? ' done' : ''}${hp ? ' tap' : ''}"${hp ? ` data-a="tog" data-i="${i.id}"` : ''}>${esc(i.text)}${hp ? `<span class="ct">${dn}/${i.parts.length}</span>` : ''}</span>`;
+  const parts = hp && i.open ? `<ul class="parts">${i.parts.map(p => `<li class="part"><div class="row">${box(p.done, false, 'pchk', i.id, p.id, p.text)}<span class="tx${p.done ? ' done' : ''}">${esc(p.text)}</span><button class="ib" data-a="pmenu" data-i="${i.id}" data-p="${p.id}" aria-label="Options for ${esc(p.text)}">${I.more}</button></div></li>`).join('')}</ul>` : '';
+  return `<li class="item${hp && !i.open ? ' shut' : ''}"><div class="row">${tw}${box(d, half, 'chk', i.id, '', i.text)}${tx}<button class="ib" data-a="imenu" data-i="${i.id}" aria-label="Options for ${esc(i.text)}">${I.more}</button></div>${parts}</li>`;
+}
+
+function listHTML(l) {
+  const n = pctOf(l), has = l.items.length > 0;
+  return `<header class="bar sub"><button class="ib" data-a="back" aria-label="Back to all lists">${I.back}</button><h1>${esc(l.name)}</h1><span class="hp">${has ? n + '%' : ''}</span></header>
+<div class="prog"><i style="width:${n}%"></i></div>
+<main class="wrap">${has ? `<ul class="tree">${l.items.map(itemHTML).join('')}</ul>` : '<p class="empty">Nothing on this list yet.</p>'}<button class="add" data-a="add">${I.plus}<span>Add item</span></button></main>`;
+}
+
+/* ---------- timeline: year -> quarter -> week -> 7 days ---------- */
+/* Weeks run Monday to Sunday. A week belongs to the quarter that holds its Thursday, i.e. most of its days. */
+const isMondayKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k) && dkey(fromKey(k)) === k && fromKey(k).getDay() === 1;
+const quarterOf = mon => { const t = addDays(mon, 3); return { y: t.getFullYear(), q: Math.floor(t.getMonth() / 3) }; };
+const QNAMES = ['Jan \u2013 Mar', 'Apr \u2013 Jun', 'Jul \u2013 Sep', 'Oct \u2013 Dec'];
+function weeksOf(y, q) {
+  const end = new Date(y, 3 * q + 3, 0);
+  let t = new Date(y, 3 * q, 1);
+  while (t.getDay() !== 4) t = addDays(t, 1);
+  const out = [];
+  for (let m = addDays(t, -3); addDays(m, 3) <= end; m = addDays(m, 7)) out.push(m);
+  return out;
+}
+const weekNo = mon => { const { y, q } = quarterOf(mon), k = dkey(mon); return weeksOf(y, q).findIndex(m => dkey(m) === k) + 1; };
+const shortDate = d => MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate();
+const rangeOf = mon => { const e = addDays(mon, 6); return shortDate(mon) + ' \u2013 ' + (e.getMonth() === mon.getMonth() ? e.getDate() : shortDate(e)); };
+const qLabel = mon => { const { y, q } = quarterOf(mon); return `${y}-Q${q + 1}`; };
+function weekCounts() {
+  const c = {};
+  state.log.forEach(e => { const k = dkey(mondayOf(new Date(e.at))); c[k] = (c[k] || 0) + 1; });
+  return c;
+}
+
+const subBar = (title, backLabel, extra = '') => `<header class="bar sub"><button class="ib" data-a="back" aria-label="${backLabel}">${I.back}</button><h1>${title}</h1>${extra}</header>`;
+
+function yearsHTML() {
+  const cur = quarterOf(mondayOf(new Date())).y, c = {};
+  Object.entries(weekCounts()).forEach(([k, n]) => { const y = quarterOf(fromKey(k)).y; c[y] = (c[y] || 0) + n; });
+  c[cur] = c[cur] || 0;
+  const ys = Object.keys(c).map(Number).sort((a, b) => b - a);
+  return subBar('Timeline', 'Back to all lists') + `<main class="wrap"><p class="lead">Pick a year.</p><div class="lists">${ys.map(y => `<button class="yc${c[y] ? ' has' : ''}" data-a="ty" data-y="${y}"><b>${y}</b><span>${plural(c[y], 'task')} done</span></button>`).join('')}</div></main>`;
+}
+
+function quartersHTML(y) {
+  const now = new Date(), wc = weekCounts(), cur = quarterOf(mondayOf(now));
+  let cards = '';
+  for (let q = 3; q >= 0; q--) {
+    const ws = weeksOf(y, q);
+    if (ws[0] > now) continue;
+    const n = ws.reduce((s, m) => s + (wc[dkey(m)] || 0), 0), isCur = cur.y === y && cur.q === q;
+    cards += `<button class="yc${n ? ' has' : ''}${isCur ? ' now' : ''}" data-a="tq" data-y="${y}" data-q="${q}"><b>Q${q + 1}</b><span>${QNAMES[q]} \u00b7 ${n} done</span></button>`;
+  }
+  return subBar(String(y), 'Back to years') + `<main class="wrap"><p class="lead">Pick a quarter.</p>${cards ? `<div class="lists">${cards}</div>` : '<p class="empty">This year hasn\u2019t started yet.</p>'}</main>`;
+}
+
+/* Newest week on top, week 1 at the bottom; only weeks that have started. */
+function weeksHTML(y, q) {
+  const now = new Date(), wc = weekCounts(), thisMon = dkey(mondayOf(now));
+  const rows = weeksOf(y, q).map((m, k) => ({ m, n: k + 1 })).filter(w => w.m <= now).reverse().map(({ m, n }) => {
+    const k = dkey(m), isNow = k === thisMon, note = state.notes[k];
+    return `<div class="wk${isNow ? ' now' : ''}"><button class="wk-open" data-a="tw" data-w="${k}"><span class="wk-name"><b>Week ${n}</b><span>${rangeOf(m)}${isNow ? ' \u00b7 this week' : ''}</span></span><span class="wk-n"><b>${wc[k] || 0}</b><span>done</span></span></button><button class="wk-note" data-a="tn" data-w="${k}" aria-label="${note ? 'Notes for week ' + n : 'No notes yet for week ' + n}">${note ? I.note : '<span class="bang">!</span>'}</button></div>`;
+  }).join('');
+  const qk = `${y}-Q${q + 1}`, miss = quarterMissing(y, q);
+  return `<main class="wrap">${rows ? `<div class="weeks">${rows}</div>` : '<p class="empty">This quarter hasn\u2019t started yet.</p>'}</main><footer class="qbar"><button class="ib" data-a="back" aria-label="Back to ${y}">${I.back}</button><h1>${qk}</h1><button class="qnote" data-a="tn" data-w="${qk}" aria-label="${qk} notes${miss ? ', not all written yet' : ''}">${miss ? '<span class="bang">!</span>' : I.note}</button></footer>`;
+}
+
+function dayRows(start, n) {
+  const now = new Date(), from = start.getTime(), to = addDays(start, n).getTime(), by = {};
+  state.log.forEach(e => { if (e.at >= from && e.at < to) { const k = dkey(new Date(e.at)); (by[k] = by[k] || []).push(e); } });
+  let html = '', total = 0;
+  for (let i = 0; i < n; i++) {
+    const date = addDays(start, i), k = dkey(date), es = (by[k] || []).sort((a, b) => a.at - b.at);
+    const today = k === dkey(now), fut = !today && date > now;
+    total += es.length;
+    const tasks = es.map(e => {
+      const nm = namesFor(e);
+      return `<div class="task"><div class="tn"><span>${esc(nm.part || nm.item)}</span><time>${esc(timeOf(e.at))}</time></div><div class="tk"><span class="pill">${esc(nm.list)}</span>${nm.part ? `<span>${esc(nm.item)}</span>` : ''}</div></div>`;
+    }).join('');
+    html += `<li class="day${es.length ? ' has' : ''}${today ? ' today' : ''}${fut ? ' fut' : ''}"><div class="dt"><b>${date.getDate()}</b><span>${WD[date.getDay()]}</span></div><div class="rail"></div><div class="dy">${tasks}${today && !es.length ? '<p class="none">Nothing yet today</p>' : ''}</div></li>`;
+  }
+  return { html, total };
+}
+
+function weekHTML(k) {
+  const mon = fromKey(k), { html, total } = dayRows(mon, 7), nextOk = addDays(mon, 7) <= new Date();
+  const tools = `<button class="ib" data-a="tn" data-w="${k}" aria-label="${state.notes[k] ? 'Notes' : 'No notes yet'}">${state.notes[k] ? I.note : '<span class="bang">!</span>'}</button><button class="ib" data-a="wprev" aria-label="Previous week">${I.left}</button><button class="ib" data-a="wnext" aria-label="Next week"${nextOk ? '' : ' disabled'}>${I.right}</button>`;
+  return subBar('Week ' + weekNo(mon), 'Back to ' + qLabel(mon), tools) + `<main class="wrap"><p class="lead">${qLabel(mon)} \u00b7 ${rangeOf(mon)} \u00b7 ${plural(total, 'task')} done</p><ol class="days">${html}</ol></main>`;
+}
+
+/* ---------- notes: one per week (key = its Monday); each quarter has a pre-quarter and a reflection section (keys 2026-Q4-pre, 2026-Q4-end) ---------- */
+const drafts = {};
+const isQuarterKey = k => /^\d{4}-Q[1-4]$/.test(k);
+const isSectionKey = k => /^\d{4}-Q[1-4]-(pre|end)$/.test(k);
+const isNoteKey = k => typeof k === 'string' && (isMondayKey(k) || isQuarterKey(k));
+const SECTIONS = [
+  { id: 'pre', name: 'Pre-quarter', hint: 'Goals and plans going into the quarter', ph: 'What do you want to get done this quarter?' },
+  { id: 'end', name: 'Reflection', hint: 'Looking back at the end of the quarter', ph: 'How did the quarter go?' }
+];
+function labelOf(k) {
+  if (isSectionKey(k)) return k.slice(0, 7) + ' \u00b7 ' + (k.endsWith('-pre') ? 'Pre-quarter' : 'Reflection');
+  const mon = fromKey(k);
+  return `Week ${weekNo(mon)} \u00b7 ${rangeOf(mon)}`;
+}
+/* The quarter button shows ! while the pre-quarter notes are missing, or once the quarter is over, the reflection. */
+function quarterMissing(y, q) {
+  const k = `${y}-Q${q + 1}`, ws = weeksOf(y, q), ended = addDays(ws[ws.length - 1], 7) <= new Date();
+  return !state.notes[k + '-pre'] || (ended && !state.notes[k + '-end']);
+}
+const editorHTML = (k, ph) => `<textarea class="in ned" data-k="${k}" placeholder="${ph}">${esc(drafts[k])}</textarea><div class="acts gap"><button class="btn" data-a="ncancel" data-k="${k}">Cancel</button><button class="btn go" data-a="nsave" data-k="${k}">Save</button></div>`;
+const savedHTML = (note, none) => `<div class="nb${note ? '' : ' blank'}">${note ? esc(note.text) : none}</div>${note && note.at ? `<p class="nmeta">Last saved ${esc(shortDate(new Date(note.at)))}, ${esc(timeOf(note.at))}</p>` : ''}`;
+function notesHTML(k) {
+  if (isQuarterKey(k)) {
+    const y = +k.slice(0, 4), q = +k.slice(-1) - 1;
+    const secs = SECTIONS.map(s => {
+      const sk = `${k}-${s.id}`, editing = typeof drafts[sk] === 'string';
+      return `<section class="ns"><div class="nh"><div><h2>${s.name}</h2><p>${s.hint}</p></div>${editing ? '' : `<button class="nedit" data-a="nedit" data-k="${sk}">${I.edit}<span>Edit</span></button>`}</div>${editing ? editorHTML(sk, s.ph) : savedHTML(state.notes[sk], 'Nothing written yet.')}</section>`;
+    }).join('');
+    return subBar(`${k} notes`, 'Back') + `<main class="wrap"><p class="lead">${QNAMES[q]} ${y}</p>${secs}</main>`;
+  }
+  const mon = fromKey(k), editing = typeof drafts[k] === 'string';
+  const body = editing ? editorHTML(k, 'How did this week go?') : savedHTML(state.notes[k], 'No notes for this week yet.') + `<button class="btn go full" data-a="nedit" data-k="${k}">${I.edit}<span>Edit</span></button>`;
+  return subBar(`Week ${weekNo(mon)} notes`, 'Back') + `<main class="wrap"><p class="lead">${qLabel(mon)} \u00b7 ${rangeOf(mon)}</p>${body}</main>`;
+}
+const noteTitle = k => isQuarterKey(k) ? `${k} notes` : `Week ${weekNo(fromKey(k))} notes`;
+function editNote(k) {
+  ask({ title: 'Edit notes?', msg: labelOf(k), ok: 'Edit', done: () => {
+    drafts[k] = state.notes[k] ? state.notes[k].text : '';
+    render();
+    const ta = $app.querySelector(`textarea[data-k="${k}"]`);
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  } });
+}
+function saveNote(k) {
+  const v = drafts[k] || '';
+  ask({ title: 'Save notes?', msg: labelOf(k), ok: 'Save', done: () => {
+    if (v.trim()) state.notes[k] = { text: v.replace(/\s+$/, ''), at: Date.now() }; else delete state.notes[k];
+    delete drafts[k];
+    save(); render();
+    toast(v.trim() ? 'Notes saved.' : 'Notes cleared.');
+  } });
+}
+function cancelNote(k) {
+  const was = state.notes[k] ? state.notes[k].text : '';
+  if ((drafts[k] || '') === was) { delete drafts[k]; render(); return; }
+  ask({ title: 'Discard changes?', msg: 'What you typed since the last save will be lost.', ok: 'Discard', bad: true, done: () => { delete drafts[k]; render(); } });
+}
+
+function render() {
+  if (!validView(view)) view = { name: 'home' };
+  let html, title = 'Lists';
+  switch (view.name) {
+    case 'list': { const l = getList(view.id); html = listHTML(l); title = l.name + ' \u00b7 Lists'; break; }
+    case 'tl': html = yearsHTML(); title = 'Timeline \u00b7 Lists'; break;
+    case 'ty': html = quartersHTML(view.y); title = view.y + ' \u00b7 Timeline'; break;
+    case 'tq': html = weeksHTML(view.y, view.q); title = `${view.y}-Q${view.q + 1} \u00b7 Timeline`; break;
+    case 'tw': html = weekHTML(view.w); title = 'Week ' + weekNo(fromKey(view.w)) + ' \u00b7 Timeline'; break;
+    case 'tn': html = notesHTML(view.w); title = noteTitle(view.w) + ' \u00b7 Lists'; break;
+    default: html = homeHTML();
+  }
+  $app.className = 'v-' + view.name;
+  $app.innerHTML = html;
+  document.title = title;
+  $app.querySelectorAll('textarea[data-k]').forEach(ta => ta.addEventListener('input', () => { drafts[ta.dataset.k] = ta.value; }));
+}
+
+/* ---------- navigation (Android back goes back a screen / closes a popup) ---------- */
+const base = () => location.href.split('#')[0];
+function hashOf(v) {
+  switch (v.name) {
+    case 'list': return '#list-' + v.id;
+    case 'tl': return '#timeline';
+    case 'ty': return '#timeline-' + v.y;
+    case 'tq': return '#timeline-' + v.y + '-q' + (v.q + 1);
+    case 'tw': return '#week-' + v.w;
+    case 'tn': return '#notes-' + v.w.toLowerCase();
+  }
+  return '';
+}
+function parentOf(v) {
+  if (v.name === 'tn' && isQuarterKey(v.w)) return { name: 'tq', y: +v.w.slice(0, 4), q: +v.w.slice(-1) - 1 };
+  if (v.name === 'tw' || v.name === 'tn') { const { y, q } = quarterOf(fromKey(v.w)); return { name: 'tq', y, q }; }
+  if (v.name === 'tq') return { name: 'ty', y: v.y };
+  if (v.name === 'ty') return { name: 'tl' };
+  return { name: 'home' };
+}
+function validView(v) {
+  if (!v || typeof v !== 'object') return false;
+  switch (v.name) {
+    case 'home': case 'tl': return true;
+    case 'list': return !!getList(v.id);
+    case 'ty': return Number.isInteger(v.y);
+    case 'tq': return Number.isInteger(v.y) && Number.isInteger(v.q) && v.q >= 0 && v.q < 4;
+    case 'tw': return typeof v.w === 'string' && isMondayKey(v.w);
+    case 'tn': return isNoteKey(v.w);
+  }
+  return false;
+}
+function fromHash() {
+  const h = location.hash;
+  let m;
+  if ((m = /^#list-([a-z0-9]+)$/i.exec(h))) view = { name: 'list', id: m[1] };
+  else if (h === '#timeline') view = { name: 'tl' };
+  else if ((m = /^#timeline-(\d{4})$/.exec(h))) view = { name: 'ty', y: +m[1] };
+  else if ((m = /^#timeline-(\d{4})-q([1-4])$/.exec(h))) view = { name: 'tq', y: +m[1], q: +m[2] - 1 };
+  else if ((m = /^#(week|notes)-(\d{4}-\d{2}-\d{2})$/.exec(h))) view = { name: m[1] === 'week' ? 'tw' : 'tn', w: m[2] };
+  else if ((m = /^#notes-(\d{4})-q([1-4])$/i.exec(h))) view = { name: 'tn', w: `${m[1]}-Q${m[2]}` };
+  else view = { name: 'home' };
+  if (!validView(view)) view = { name: 'home' };
+}
+function go(v) {
+  view = v;
+  try { history.pushState({ nav: 1 }, '', base() + hashOf(v)); } catch (e) {}
+  render();
+  scrollTo(0, 0);
+}
+function goBack() {
+  if (history.state && history.state.nav) { history.back(); return; }
+  view = parentOf(view);
+  try { history.replaceState(null, '', base() + hashOf(view)); } catch (e) {}
+  render();
+}
+function swapWeek(d) {
+  const m = addDays(fromKey(view.w), 7 * d);
+  if (m > new Date()) return;
+  view = { name: 'tw', w: dkey(m) };
+  try { history.replaceState(history.state, '', base() + hashOf(view)); } catch (e) {}
+  render();
+  scrollTo(0, 0);
+}
+
+let ovOpen = false, ignorePop = false, pending = null, pendTimer = 0;
+function showOv(html) {
+  $sh.className = '';
+  $sh.innerHTML = html;
+  if (!ovOpen) {
+    ovOpen = true;
+    $ov.hidden = false;
+    try { history.pushState({ ov: 1 }, '', location.href); } catch (e) {}
+  }
+}
+function hideOv() { ovOpen = false; $ov.hidden = true; $sh.innerHTML = ''; }
+function runPending() { clearTimeout(pendTimer); const f = pending; pending = null; if (f) f(); }
+function closeOv(cb) {
+  if (!ovOpen) { if (cb) cb(); return; }
+  const viaHist = !!(history.state && history.state.ov);
+  hideOv();
+  if (viaHist) {
+    ignorePop = true;
+    pending = cb || null;
+    clearTimeout(pendTimer);
+    pendTimer = setTimeout(() => { if (ignorePop) { ignorePop = false; runPending(); } }, 600);
+    history.back();
+  } else if (cb) cb();
+}
+function afterClose(fn) {
+  if (ignorePop) { const p = pending; pending = () => { if (p) p(); fn(); }; } else fn();
+}
+addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; runPending(); return; }
+  if (ovOpen) { hideOv(); return; }
+  fromHash();
+  render();
+});
+$ov.addEventListener('click', e => { if (e.target === $ov) closeOv(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && ovOpen) closeOv(); });
+
+let toastTimer = 0;
+function toast(m) {
+  $toast.textContent = m;
+  $toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $toast.classList.remove('show'), 3000);
+}
+
+/* ---------- popups ---------- */
+function menu(title, opts, note) {
+  showOv(`<h2>${esc(title)}</h2>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="menu">${opts.map((o, k) => `<button class="mi${o.bad ? ' bad' : ''}" data-k="${k}">${o.icon}<span>${esc(o.label)}</span></button>`).join('')}</div><button class="btn full" data-x>Cancel</button>`);
+  $sh.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => opts[+b.dataset.k].run(); });
+  $sh.querySelector('[data-x]').onclick = () => closeOv();
+}
+
+/* Every change goes through this: "Are you sure?" plus a small sum, so a stray tap can't change anything. */
+function ask({ title, msg, field, ok = 'Confirm', bad = false, done }) {
+  const a = 1 + Math.floor(Math.random() * 9), b = 1 + Math.floor(Math.random() * 9);
+  showOv(`<h2>${esc(title)}</h2>${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${field ? `<input class="in" id="f-name" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" maxlength="200" placeholder="${esc(field.ph || '')}" value="${esc(field.value || '')}">` : ''}<div class="math"><b>Are you sure?</b><label class="eq"><span>${a} + ${b} =</span><input id="f-ans" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" maxlength="3" aria-label="Answer to ${a} plus ${b}"></label></div><p class="err" role="alert"></p><div class="acts"><button class="btn" data-x>Cancel</button><button class="btn ${bad ? 'bad' : 'go'}" data-ok>${esc(ok)}</button></div>`);
+  const nm = $sh.querySelector('#f-name'), an = $sh.querySelector('#f-ans'), er = $sh.querySelector('.err');
+  const fail = (m, el) => { er.textContent = m; $sh.classList.remove('shake'); void $sh.offsetWidth; $sh.classList.add('shake'); el.focus(); };
+  const go = () => {
+    let v;
+    if (nm) { v = nm.value.trim(); if (!v) return fail('Type a name first.', nm); }
+    if (!an.value.trim()) return fail('Answer the sum to confirm.', an);
+    if (parseInt(an.value, 10) !== a + b) { an.value = ''; return fail('Not quite. Try again.', an); }
+    closeOv(() => done(v));
+  };
+  if (nm) nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); an.focus(); } });
+  an.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  $sh.querySelector('[data-ok]').onclick = go;
+  $sh.querySelector('[data-x]').onclick = () => closeOv();
+  if (nm) { nm.focus(); if (field.value) nm.select(); } else an.focus();
+}
+
+/* ---------- actions ---------- */
+function addList() {
+  ask({ title: 'New list', field: { ph: 'List name' }, ok: 'Add list', done: name => {
+    const l = { id: uid(), name, items: [] };
+    state.lists.push(l); save(); go({ name: 'list', id: l.id });
+  } });
+}
+function listMenu(l) {
+  menu(l.name, [
+    { label: 'Rename', icon: I.edit, run: () => ask({ title: 'Rename list', field: { value: l.name, ph: 'List name' }, ok: 'Rename', done: v => { l.name = v; save(); render(); } }) },
+    { label: 'Delete list', icon: I.trash, bad: true, run: () => {
+      const n = l.items.length;
+      ask({ title: `Delete ${q(l.name)}?`, msg: (n ? `Its ${plural(n, 'item')} will be deleted too. ` : '') + "This can't be undone.", ok: 'Delete', bad: true, done: () => { state.lists = state.lists.filter(x => x !== l); save(); render(); } });
+    } }
+  ]);
+}
+function addItem(l) {
+  ask({ title: 'Add item', msg: `To ${q(l.name)}`, field: { ph: 'Item name' }, ok: 'Add', done: t => {
+    l.items.push({ id: uid(), text: t, done: false, open: true, parts: [] }); save(); render();
+  } });
+}
+function checkItem(l, i) {
+  const d = itemDone(i), n = i.parts.length;
+  ask({
+    title: d ? `Uncheck ${q(i.text)}?` : `Check off ${q(i.text)}?`,
+    msg: n ? (d ? `This also unchecks its ${plural(n, 'part')}.` : `This also checks off its ${plural(n, 'part')}.`) : '',
+    ok: d ? 'Uncheck' : 'Check off',
+    done: () => {
+      if (n) i.parts.forEach(p => { if (p.done === d) { if (d) logUndo(l, i, p); else logDone(l, i, p); } p.done = !d; });
+      else if (d) logUndo(l, i, null); else logDone(l, i, null);
+      i.done = !d; save(); render();
+    }
+  });
+}
+function checkPart(l, i, p) {
+  ask({ title: p.done ? `Uncheck ${q(p.text)}?` : `Check off ${q(p.text)}?`, ok: p.done ? 'Uncheck' : 'Check off', done: () => {
+    if (p.done) logUndo(l, i, p); else logDone(l, i, p);
+    p.done = !p.done; save(); render();
+  } });
+}
+function itemMenu(l, i) {
+  menu(i.text, [
+    { label: 'Rename', icon: I.edit, run: () => ask({ title: 'Rename item', field: { value: i.text, ph: 'Item name' }, ok: 'Rename', done: v => { i.text = v; save(); render(); } }) },
+    { label: 'Add part', icon: I.plus, run: () => ask({ title: 'Add part', msg: `Under ${q(i.text)}`, field: { ph: 'Part name' }, ok: 'Add', done: t => { i.parts.push({ id: uid(), text: t, done: false }); i.open = true; save(); render(); } }) },
+    { label: 'Delete', icon: I.trash, bad: true, run: () => {
+      const n = i.parts.length;
+      ask({ title: `Delete ${q(i.text)}?`, msg: n ? `Its ${plural(n, 'part')} will be deleted too.` : '', ok: 'Delete', bad: true, done: () => { l.items = l.items.filter(x => x !== i); save(); render(); } });
+    } }
+  ]);
+}
+function partMenu(i, p) {
+  menu(p.text, [
+    { label: 'Rename', icon: I.edit, run: () => ask({ title: 'Rename part', field: { value: p.text, ph: 'Part name' }, ok: 'Rename', done: v => { p.text = v; save(); render(); } }) },
+    { label: 'Delete', icon: I.trash, bad: true, run: () => ask({ title: `Delete ${q(p.text)}?`, ok: 'Delete', bad: true, done: () => {
+      const was = p.done;
+      i.parts = i.parts.filter(x => x !== p);
+      if (!i.parts.length) i.done = was;
+      save(); render();
+    } }) }
+  ]);
+}
+
+/* ---------- backup ---------- */
+function today() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+function backupText() { return JSON.stringify({ app: 'lists', version: 3, saved: new Date().toISOString(), lists: state.lists, log: state.log, notes: state.notes }, null, 2); }
+function parseBackup(t) { try { return normalize(JSON.parse(t)); } catch (e) { return null; } }
+
+function appMenu() {
+  const hasDemo = state.lists.some(l => l.demo) || state.log.some(e => e.demo) || Object.values(state.notes).some(n => n.demo);
+  menu('Options', [
+    { label: 'Save backup file', icon: I.save, run: saveBackup },
+    { label: 'Load backup file', icon: I.load, run: () => { $file.value = ''; $file.click(); closeOv(); } },
+    { label: 'Paste backup text', icon: I.paste, run: pasteBackup },
+    hasDemo ? { label: 'Remove demo data', icon: I.trash, bad: true, run: removeDemo } : { label: 'Load demo data', icon: I.demo, run: loadDemo }
+  ], 'Your lists are saved on this device, in this browser. Save a backup file now and then, so you can get them back if the browser data is cleared or you change phones.');
+}
+function homeAfter(msg) {
+  save();
+  view = { name: 'home' };
+  try { history.replaceState(null, '', base()); } catch (e) {}
+  render();
+  toast(msg);
+}
+function loadDemo() {
+  const ph = state.lists.some(isPlaceholder);
+  ask({ title: 'Load demo data?', msg: 'Adds 6 example lists and about two months of example check-offs to the timeline. You can remove all of it later from this menu.' + (ph ? ' The List 1 to 3 placeholders will be replaced.' : ''), ok: 'Load demo', done: () => { applyDemo(); homeAfter('Demo data loaded.'); } });
+}
+function removeDemo() {
+  ask({ title: 'Remove demo data?', msg: 'Deletes the example lists, their check-offs on the timeline and the example week notes. Your own lists and notes stay.', ok: 'Remove', bad: true, done: () => {
+    const ids = new Set(state.lists.filter(l => l.demo).map(l => l.id));
+    state.lists = state.lists.filter(l => !l.demo);
+    state.log = state.log.filter(e => !e.demo && !ids.has(e.listId));
+    Object.keys(state.notes).forEach(k => { if (state.notes[k].demo) delete state.notes[k]; });
+    homeAfter('Demo data removed.');
+  } });
+}
+function saveBackup() {
+  const text = backupText(), name = `lists-backup-${today()}.json`;
+  if (downloads) {
+    closeOv();
+    downloads.save({ filename: name, data: text }).then(() => toast('Backup saved.'), err => {
+      if (err && err.code === 'declined') return;
+      afterClose(() => copySheet(text));
+    });
+  } else if (inClaude) {
+    copySheet(text);
+  } else {
+    closeOv();
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('Backup saved to your Downloads.');
+    } catch (e) { afterClose(() => copySheet(text)); }
+  }
+}
+function copySheet(text) {
+  showOv(`<h2>Copy your backup</h2><p class="msg">Saving a file isn't available here. Copy this text and paste it somewhere safe, like a note or an email to yourself. To restore it, use Paste backup text.</p><textarea class="in" readonly>${esc(text)}</textarea><div class="acts gap"><button class="btn" data-x>Close</button><button class="btn go" data-c>Copy</button></div>`);
+  const ta = $sh.querySelector('textarea');
+  $sh.querySelector('[data-x]').onclick = () => closeOv();
+  $sh.querySelector('[data-c]').onclick = () => {
+    const manual = () => { ta.focus(); ta.select(); toast('Press and hold the text to copy it.'); };
+    try { navigator.clipboard.writeText(text).then(() => toast('Copied.'), manual); } catch (e) { manual(); }
+  };
+}
+function pasteBackup() {
+  showOv(`<h2>Paste backup text</h2><p class="msg">Paste the text you copied from a backup.</p><textarea class="in" placeholder="Paste here"></textarea><p class="err" role="alert"></p><div class="acts"><button class="btn" data-x>Cancel</button><button class="btn go" data-ok>Continue</button></div>`);
+  const ta = $sh.querySelector('textarea'), er = $sh.querySelector('.err');
+  $sh.querySelector('[data-x]').onclick = () => closeOv();
+  $sh.querySelector('[data-ok]').onclick = () => {
+    const d = parseBackup(ta.value);
+    if (!d) { er.textContent = "That doesn't look like a backup from this app."; return; }
+    restore(d);
+  };
+  ta.focus();
+}
+function restore(d) {
+  const n = d.lists.length;
+  ask({ title: 'Load this backup?', msg: `It has ${plural(n, 'list')}. Everything in the app now will be replaced with what's in the backup.`, ok: 'Load backup', bad: true, done: () => {
+    state = d; homeAfter('Backup loaded.');
+  } });
+}
+$file.addEventListener('change', () => {
+  const f = $file.files && $file.files[0];
+  if (!f) return;
+  f.text().then(t => {
+    const d = parseBackup(t);
+    if (!d) { toast("That file isn't a backup from this app."); return; }
+    afterClose(() => restore(d));
+  }, () => toast("Couldn't read that file."));
+});
+
+/* ---------- taps ---------- */
+$app.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]');
+  if (!t) return;
+  const a = t.dataset.a, l = view.name === 'list' ? getList(view.id) : null;
+  const i = l && t.dataset.i ? l.items.find(x => x.id === t.dataset.i) : null;
+  const p = i && t.dataset.p ? i.parts.find(x => x.id === t.dataset.p) : null;
+  switch (a) {
+    case 'open': if (getList(t.dataset.l)) go({ name: 'list', id: t.dataset.l }); break;
+    case 'lmenu': { const ll = getList(t.dataset.l); if (ll) listMenu(ll); break; }
+    case 'newlist': addList(); break;
+    case 'app': appMenu(); break;
+    case 'back': goBack(); break;
+    case 'tl': go({ name: 'tl' }); break;
+    case 'ty': go({ name: 'ty', y: +t.dataset.y }); break;
+    case 'tq': go({ name: 'tq', y: +t.dataset.y, q: +t.dataset.q }); break;
+    case 'tw': go({ name: 'tw', w: t.dataset.w }); break;
+    case 'tn': go({ name: 'tn', w: t.dataset.w }); break;
+    case 'wprev': if (view.name === 'tw') swapWeek(-1); break;
+    case 'wnext': if (view.name === 'tw') swapWeek(1); break;
+    case 'nedit': if (view.name === 'tn' && t.dataset.k) editNote(t.dataset.k); break;
+    case 'nsave': if (view.name === 'tn' && t.dataset.k) saveNote(t.dataset.k); break;
+    case 'ncancel': if (view.name === 'tn' && t.dataset.k) cancelNote(t.dataset.k); break;
+    case 'add': if (l) addItem(l); break;
+    case 'tog': if (i) { i.open = !i.open; save(); render(); } break;
+    case 'chk': if (i) checkItem(l, i); break;
+    case 'pchk': if (p) checkPart(l, i, p); break;
+    case 'imenu': if (i) itemMenu(l, i); break;
+    case 'pmenu': if (p) partMenu(i, p); break;
+  }
+});
+
+/* Another open copy of the app saved something: show it here too. */
+addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  const d = parseBackup(e.newValue);
+  if (!d) return;
+  state = d;
+  if (!ovOpen) render();
+});
+
+addEventListener('claude:export', e => {
+  const rows = [];
+  sorted().forEach(l => {
+    if (!l.items.length) rows.push({ List: l.name, Item: '', Part: '', Done: '' });
+    l.items.forEach(i => {
+      rows.push({ List: l.name, Item: i.text, Part: '', Done: itemDone(i) ? 'yes' : 'no' });
+      i.parts.forEach(p => rows.push({ List: l.name, Item: i.text, Part: p.text, Done: p.done ? 'yes' : 'no' }));
+    });
+  });
+  try { e.detail.setRows('#app', rows); } catch (er) {}
+});
+
+if (inClaude) { try { window.claude.use('downloads').then(d => { downloads = d; }, () => {}); } catch (e) {} }
+
+/* ---------- start ---------- */
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ view, drafts }));
+function start(d) {
+  if (d && d.drafts && typeof d.drafts === 'object') Object.entries(d.drafts).forEach(([k, v]) => { if ((isMondayKey(k) || isSectionKey(k)) && typeof v === 'string') drafts[k] = v; });
+  if (d && validView(d.view)) view = d.view; else fromHash();
+  render();
+}
+if (hot && hot.ready) hot.ready(start); else start({});
+}
+</script>
+<script>
+/* Installed-app support: keep a copy of the app on the device so it opens offline, and pick up new versions when online. */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>
