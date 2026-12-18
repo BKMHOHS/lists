@@ -319,7 +319,6 @@ function applyDemo() {
   state.log = state.log.filter(e => !ph.has(e.listId)).concat(d.log).sort((a, b) => a.at - b.at);
   Object.keys(d.notes).forEach(k => { if (!state.notes[k]) state.notes[k] = d.notes[k]; });
 }
-function sample() { return demoData(); }
 
 function normalize(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.lists)) return null;
@@ -365,16 +364,22 @@ function save() {
   catch (e) { if (canSave) toast("This browser isn't letting the app save. Use Save backup file to keep your lists."); canSave = false; }
 }
 
+/* Removes example data: demo lists, the old "List 1 / Thing A" placeholders, and their check-offs and notes. Your own things stay. */
+function clearDemo() {
+  const gone = new Set(state.lists.filter(l => l.demo || isPlaceholder(l)).map(l => l.id));
+  state.lists = state.lists.filter(l => !gone.has(l.id));
+  state.log = state.log.filter(e => !e.demo && !gone.has(e.listId));
+  Object.keys(state.notes).forEach(k => { if (state.notes[k].demo) delete state.notes[k]; });
+}
+const hasDemo = () => state.lists.some(l => l.demo || isPlaceholder(l)) || state.log.some(e => e.demo) || Object.values(state.notes).some(n => n.demo);
+
+/* The app starts empty. Example data left from earlier versions is cleared once. */
 let state = load();
-if (!state) { state = sample(); save(); }
-else if (state.lists.length && state.lists.every(isPlaceholder)) { applyDemo(); save(); }
-/* Demo data loaded before notes existed gets its example notes once. */
+if (!state) { state = { lists: [], log: [], notes: {} }; save(); }
 try {
-  if (state.lists.some(l => l.demo) && !localStorage.getItem(KEY + '-demo-notes')) {
-    const dn = demoData().notes;
-    Object.keys(dn).forEach(k => { if (!state.notes[k]) state.notes[k] = dn[k]; });
-    save();
-    localStorage.setItem(KEY + '-demo-notes', '1');
+  if (!localStorage.getItem(KEY + '-clean-start')) {
+    if (hasDemo()) { clearDemo(); save(); }
+    localStorage.setItem(KEY + '-clean-start', '1');
   }
 } catch (e) {}
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
@@ -798,12 +803,12 @@ function backupText() { return JSON.stringify({ app: 'lists', version: 3, saved:
 function parseBackup(t) { try { return normalize(JSON.parse(t)); } catch (e) { return null; } }
 
 function appMenu() {
-  const hasDemo = state.lists.some(l => l.demo) || state.log.some(e => e.demo) || Object.values(state.notes).some(n => n.demo);
+  const demo = hasDemo();
   menu('Options', [
     { label: 'Save backup file', icon: I.save, run: saveBackup },
     { label: 'Load backup file', icon: I.load, run: () => { $file.value = ''; $file.click(); closeOv(); } },
     { label: 'Paste backup text', icon: I.paste, run: pasteBackup },
-    hasDemo ? { label: 'Remove demo data', icon: I.trash, bad: true, run: removeDemo } : { label: 'Load demo data', icon: I.demo, run: loadDemo }
+    demo ? { label: 'Remove demo data', icon: I.trash, bad: true, run: removeDemo } : { label: 'Load demo data', icon: I.demo, run: loadDemo }
   ], 'Your lists are saved on this device, in this browser. Save a backup file now and then, so you can get them back if the browser data is cleared or you change phones.');
 }
 function homeAfter(msg) {
@@ -818,11 +823,8 @@ function loadDemo() {
   ask({ title: 'Load demo data?', msg: 'Adds 6 example lists and about two months of example check-offs to the timeline. You can remove all of it later from this menu.' + (ph ? ' The List 1 to 3 placeholders will be replaced.' : ''), ok: 'Load demo', done: () => { applyDemo(); homeAfter('Demo data loaded.'); } });
 }
 function removeDemo() {
-  ask({ title: 'Remove demo data?', msg: 'Deletes the example lists, their check-offs on the timeline and the example week notes. Your own lists and notes stay.', ok: 'Remove', bad: true, done: () => {
-    const ids = new Set(state.lists.filter(l => l.demo).map(l => l.id));
-    state.lists = state.lists.filter(l => !l.demo);
-    state.log = state.log.filter(e => !e.demo && !ids.has(e.listId));
-    Object.keys(state.notes).forEach(k => { if (state.notes[k].demo) delete state.notes[k]; });
+  ask({ title: 'Remove demo data?', msg: 'Deletes the example lists, their check-offs on the timeline and the example notes. Your own lists and notes stay.', ok: 'Remove', bad: true, done: () => {
+    clearDemo();
     homeAfter('Demo data removed.');
   } });
 }
