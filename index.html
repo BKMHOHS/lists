@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Lists</title>
-<meta name="claude:search" content="A personal checklist app for a phone. Lists are sorted alphabetically, each in its own color, and fill up as their items get checked off; items open into dropdowns of smaller parts, nested several levels deep. Any task can be tracked: its checkbox gets an orange outline and yellow corner, and a Tracked page pinned above the lists shows each one as task, parent and list. A timeline goes from year to quarter to week, newest week on top, each week showing how many things were done and whether it has notes; tapping a week shows its seven days and what was checked off from which list. Every change asks a quick addition question first. Similar to a to-do list, habit tracker, task log or weekly journal.">
+<meta name="claude:search" content="A personal checklist app for a phone. Lists are sorted alphabetically, each in its own color, and fill up as their items get checked off; items open into dropdowns of smaller parts, nested several levels deep. Any task can be tracked, shown with an orange outline and yellow corner on a Tracked page pinned above the lists, or given its own note. Lists can add a stripe pattern over their color. A timeline goes from year to quarter to week, newest week on top, each week showing how many things were done and whether it has notes; tapping a week shows its seven days and what was checked off from which list. Every change asks a quick addition question first. Similar to a to-do list, habit tracker, task log or weekly journal.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101318" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -49,8 +49,8 @@ svg{display:block}
 <style>
 .lists{display:flex;flex-direction:column;gap:10px}
 .card{position:relative;display:flex;align-items:center;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
-.card .fill{position:absolute;inset:0 auto 0 0;background:var(--fill);transition:width .4s}
-.card.full .fill{background:var(--fill-done)}
+.card .fill{position:absolute;inset:0 auto 0 0;background-color:var(--fill);transition:width .4s}
+.card.full .fill{background-color:var(--fill-done)}
 .open{position:relative;flex:1;display:flex;align-items:center;gap:12px;min-height:62px;padding:12px 4px 12px 18px;text-align:left}
 .open b{flex:1;font-weight:600;overflow-wrap:anywhere}
 .open span{color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
@@ -68,6 +68,18 @@ svg{display:block}
 .sw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
 .swc{aspect-ratio:1;border:3px solid var(--bg);border-radius:50%;background:var(--accent)}
 .swc.on{box-shadow:0 0 0 3px var(--ink)}
+/* Optional stripes over a list's color */
+.st{--stripe:color-mix(in srgb,var(--accent) 32%,transparent)}
+.st .fill,.pill.st{background-image:repeating-linear-gradient(135deg,var(--stripe) 0 6px,transparent 6px 12px)}
+.st .prog i,.swc.st{background-image:repeating-linear-gradient(135deg,rgb(255 255 255/.38) 0 5px,transparent 5px 10px)}
+.st .dot{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,var(--fill-done) 3px 6px)}
+.tgl{display:flex;align-items:center;gap:12px;margin-top:16px;font-weight:600;cursor:pointer}
+.tgl input{position:absolute;width:1px;height:1px;opacity:0}
+.tgl-ui{position:relative;flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);transition:background .15s}
+.tgl-ui::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.tgl input:checked+.tgl-ui{background:var(--accent)}
+.tgl input:checked+.tgl-ui::after{transform:translateX(18px)}
+.tgl input:focus-visible+.tgl-ui{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 
 <style>
@@ -102,6 +114,12 @@ svg{display:block}
 .tx.tap{cursor:pointer}
 .ct{display:inline-block;margin-left:8px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .row .ib{margin:-9px 0 -9px 4px}
+.ntb{flex:none;display:grid;place-items:center;width:36px;height:44px;margin:-9px -6px -9px 2px;color:var(--accent)}
+.ntb svg{width:18px;height:18px}
+.crumbs{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0 4px 14px}
+.crumbs b{font-size:19px;font-weight:650;overflow-wrap:anywhere}
+.crumbs span{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.crumbs .ln{color:var(--accent);font-weight:600}
 /* Tracked tasks: orange outline and a yellow corner, as in the sketch. */
 :root{--ring:light-dark(#ea580c,#fb923c);--corner:light-dark(#facc15,#fde047)}
 .box.trk{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ring)}
@@ -281,16 +299,17 @@ function rng(s) {
 }
 function demoData() {
   const R = rng(20261217), mins = n => Math.floor(R() * n);
-  const node = ([text, done, parts, tracked]) => ({ id: uid(), text, done: !!done, open: true, parts: (parts || []).map(node), ...(tracked ? { tracked: true, trackedAt: Date.now() } : {}) });
+  const node = ([text, done, parts, tracked, note]) => ({ id: uid(), text, done: !!done, open: true, parts: (parts || []).map(node), ...(tracked ? { tracked: true, trackedAt: Date.now() } : {}), ...(note ? { note: { text: note, at: Date.now() } } : {}) });
   const mk = (name, color, items) => ({ id: uid(), name, color, demo: true, items: items.map(node) });
   const lists = [
-    mk('Groceries', 'green', [['Milk', 1], ['Eggs', 1, 0, 1], ['Bread'], ['Coffee', 1], ['Fruit', 0, [['Apples', 1], ['Bananas']]], ['Pasta']]),
-    mk('Gym', 'red', [['Push day', 0, [['Bench press', 1], ['Shoulder press', 1], ['Triceps']]], ['Pull day', 0, [['Rows'], ['Pull-ups', 0, 0, 1], ['Curls']]], ['Leg day', 0, [['Squats', 1], ['Lunges', 1]]], ['Stretching']]),
+    mk('Groceries', 'green', [['Milk', 1], ['Eggs', 1, 0, 1, 'Get the 18-pack, it lasts the whole week.'], ['Bread'], ['Coffee', 1], ['Fruit', 0, [['Apples', 1], ['Bananas']]], ['Pasta']]),
+    mk('Gym', 'red', [['Push day', 0, [['Bench press', 1], ['Shoulder press', 1], ['Triceps']]], ['Pull day', 0, [['Rows'], ['Pull-ups', 0, 0, 1, 'Use the assisted machine for the last set.'], ['Curls']]], ['Leg day', 0, [['Squats', 1], ['Lunges', 1]]], ['Stretching']]),
     mk('Morning routine', 'yellow', [['Make bed', 1], ['Drink water', 1], ['10 min reading'], ['Check calendar']]),
-    mk('Semester prep', 'purple', [['Buy textbooks', 1], ['Set up course folders', 1], ['Read syllabi', 0, [['Finance', 0, [['Grading breakdown', 1], ['Key dates', 0, [['Midterm', 1], ['Final', 1], ['Assignments', 0, 0, 1]]]]], ['Statistics', 1], ['Marketing']]], ['Plan weekly schedule', 0, 0, 1]]),
-    mk('Apartment', 'teal', [['Laundry', 1], ['Vacuum'], ['Take out recycling'], ['Clean kitchen', 0, [['Dishes', 1], ['Counters'], ['Fridge', 0, [['Throw out old food', 1], ['Wipe shelves', 0, 0, 1]]]]]]),
+    mk('Semester prep', 'purple', [['Buy textbooks', 1], ['Set up course folders', 1], ['Read syllabi', 0, [['Finance', 0, [['Grading breakdown', 1], ['Key dates', 0, [['Midterm', 1], ['Final', 1], ['Assignments', 0, 0, 1, 'Due dates are on the course page, not in the syllabus.']]]]], ['Statistics', 1], ['Marketing']]], ['Plan weekly schedule', 0, 0, 1]]),
+    mk('Apartment', 'teal', [['Laundry', 1, 0, 0, 'Wash the gym clothes separately.'], ['Vacuum'], ['Take out recycling'], ['Clean kitchen', 0, [['Dishes', 1], ['Counters'], ['Fridge', 0, [['Throw out old food', 1], ['Wipe shelves', 0, 0, 1]]]]]]),
     mk('Weekend', 'blue', [['Call home', 1], ['Haircut', 1], ['Return library books', 1]])
   ];
+  lists.find(x => x.name === 'Weekend').stripes = true;
   const log = [], nowMs = Date.now(), now = new Date();
   const add = (day, h, m, ln, ...path) => {
     const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime();
@@ -366,11 +385,12 @@ function normalize(d) {
   const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim();
   const okId = v => (typeof v === 'string' && /^[a-z0-9]{1,40}$/i.test(v)) ? v : uid();
   const obj = x => x && typeof x === 'object';
-  const normNode = (n, d) => ({ id: okId(n.id), text: str(n.text) || 'Untitled', done: !!n.done, open: n.open !== false, parts: d < 6 && Array.isArray(n.parts) ? n.parts.filter(obj).map(p => normNode(p, d + 1)) : [], ...(n.tracked === true ? { tracked: true, trackedAt: +n.trackedAt || 0 } : {}) });
+  const normNode = (n, d) => ({ id: okId(n.id), text: str(n.text) || 'Untitled', done: !!n.done, open: n.open !== false, parts: d < 6 && Array.isArray(n.parts) ? n.parts.filter(obj).map(p => normNode(p, d + 1)) : [], ...(n.tracked === true ? { tracked: true, trackedAt: +n.trackedAt || 0 } : {}), ...(obj(n.note) && typeof n.note.text === 'string' && n.note.text.trim() ? { note: { text: n.note.text, at: +n.note.at || 0 } } : {}) });
   return { lists: d.lists.filter(obj).map(l => ({
     id: okId(l.id),
     name: str(l.name) || 'Untitled list',
     color: COLOR_KEYS.includes(l.color) ? l.color : 'blue',
+    ...(l.stripes === true ? { stripes: true } : {}),
     ...(l.demo === true ? { demo: true } : {}),
     items: (Array.isArray(l.items) ? l.items : []).filter(obj).map(i => normNode(i, 0))
   })),
@@ -429,11 +449,24 @@ try {
     });
     localStorage.setItem(KEY + '-demo-tracks', '1');
   }
+  if (!localStorage.getItem(KEY + '-demo-tnotes')) {
+    [[['Groceries', 'Eggs'], 'Get the 18-pack, it lasts the whole week.'], [['Gym', 'Pull day', 'Pull-ups'], 'Use the assisted machine for the last set.'],
+     [['Semester prep', 'Read syllabi', 'Finance', 'Key dates', 'Assignments'], 'Due dates are on the course page, not in the syllabus.'], [['Apartment', 'Laundry'], 'Wash the gym clothes separately.']].forEach(([[ln, ...p], text]) => {
+      const l = state.lists.find(x => x.demo && x.name === ln);
+      let n = l ? { parts: l.items } : null;
+      p.forEach(t => { n = n ? n.parts.find(x => x.text === t) : null; });
+      if (n && !n.note) n.note = { text, at: Date.now() };
+    });
+    const wk = state.lists.find(x => x.demo && x.name === 'Weekend');
+    if (wk) wk.stripes = true;
+    localStorage.setItem(KEY + '-demo-tnotes', '1');
+  }
 } catch (e) {}
 save();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 
 const getList = id => state.lists.find(l => l.id === id);
+const cls = l => 'c-' + l.color + (l.stripes ? ' st' : '');
 const sorted = () => state.lists.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 /* Items can hold parts, and parts can hold parts, up to MAXD levels below the item. */
 const MAXD = 4;
@@ -472,7 +505,7 @@ function logUndo(l, i, n) {
 function namesFor(e) {
   const l = getList(e.listId), i = l ? l.items.find(x => x.id === e.itemId) : null, f = i && e.partId ? findNode(i, e.partId) : null;
   return {
-    list: l ? l.name : e.list, color: l ? l.color : 'blue',
+    list: l ? l.name : e.list, color: l ? l.color : 'blue', cls: l ? cls(l) : 'c-blue',
     item: i ? i.text : e.item,
     part: e.partId ? (f ? f.node.text : e.part) : '',
     ctx: f ? f.path.map(x => x.text).join(' \u203a ') : (i ? i.text : e.item)
@@ -486,7 +519,7 @@ function homeHTML() {
   const ls = sorted();
   const cards = ls.map(l => {
     const n = pctOf(l), has = l.items.length > 0;
-    return `<div class="card c-${l.color}${has && n === 100 ? ' full' : ''}"><span class="fill" style="width:${n}%"></span><button class="open" data-a="open" data-l="${l.id}"><i class="dot"></i><b>${esc(l.name)}</b><span>${has ? n + '%' : 'Empty'}</span></button><button class="ib" data-a="lmenu" data-l="${l.id}" aria-label="Options for ${esc(l.name)}">${I.more}</button></div>`;
+    return `<div class="card ${cls(l)}${has && n === 100 ? ' full' : ''}"><span class="fill" style="width:${n}%"></span><button class="open" data-a="open" data-l="${l.id}"><i class="dot"></i><b>${esc(l.name)}</b><span>${has ? n + '%' : 'Empty'}</span></button><button class="ib" data-a="lmenu" data-l="${l.id}" aria-label="Options for ${esc(l.name)}">${I.more}</button></div>`;
   }).join('');
   return `<header class="bar"><h1>Lists</h1><button class="ib" data-a="tl" aria-label="Timeline">${I.cal}</button><button class="ib" data-a="app" aria-label="More options">${I.more}</button></header>
 <main class="wrap">${trackedCard()}${ls.length ? `<div class="lists">${cards}</div>` : '<p class="empty">No lists yet.</p>'}<button class="add" data-a="newlist">${I.plus}<span>New list</span></button></main>`;
@@ -499,7 +532,7 @@ function nodeHTML(i, n, k) {
   const bx = `<button class="box${d ? ' on' : ''}${half ? ' half' : ''}${n.tracked ? ' trk' : ''}" role="checkbox" aria-checked="${d ? 'true' : half ? 'mixed' : 'false'}" aria-label="${esc(n.text)}${n.tracked ? ' (tracked)' : ''}" data-a="chk" ${ref}>${d ? I.check : half ? I.dash : ''}</button>`;
   const tx = `<span class="tx${d ? ' done' : ''}${hp ? ' tap' : ''}"${hp ? ` data-a="tog" ${ref}` : ''}>${esc(n.text)}${hp ? `<span class="ct">${dn}/${kids.length}</span>` : ''}</span>`;
   const sub = hp && n.open ? `<ul class="parts">${kids.map(c => nodeHTML(i, c, k + 1)).join('')}</ul>` : '';
-  return `<li class="${k ? 'part' : 'item'}${hp ? ' hasp' : ''}${hp && !n.open ? ' shut' : ''}" style="--k:${k}" data-n="${n.id}"><div class="row">${tw}${bx}${tx}<button class="ib" data-a="nmenu" ${ref} aria-label="Options for ${esc(n.text)}">${I.more}</button></div>${sub}</li>`;
+  return `<li class="${k ? 'part' : 'item'}${hp ? ' hasp' : ''}${hp && !n.open ? ' shut' : ''}" style="--k:${k}" data-n="${n.id}"><div class="row">${tw}${bx}${tx}${n.note ? `<button class="ntb" data-a="tnote" ${ref} aria-label="Note on ${esc(n.text)}">${I.note}</button>` : ''}<button class="ib" data-a="nmenu" ${ref} aria-label="Options for ${esc(n.text)}">${I.more}</button></div>${sub}</li>`;
 }
 
 function listHTML(l) {
@@ -526,7 +559,7 @@ function trackedCard() {
 function trackedHTML() {
   const rows = trackedAll().map(({ l, i, n, path }) => {
     const d = nodeDone(n), ref = `data-l="${l.id}" data-i="${i.id}" data-p="${n === i ? '' : n.id}"`;
-    const crumbs = path.slice().reverse().map(x => `<span>&lt;</span><span>${esc(x.text)}</span>`).join('') + `<span>&lt;</span><span class="ln c-${l.color}">${esc(l.name)}</span>`;
+    const crumbs = path.slice().reverse().map(x => `<span>&lt;</span><span>${esc(x.text)}</span>`).join('') + `<span>&lt;</span><span class="ln ${cls(l)}">${esc(l.name)}</span>`;
     return `<div class="trk-row${d ? ' done' : ''}"><span class="corner"></span><button class="trk-open" data-a="goto" ${ref}><b>${d ? I.check : ''}${esc(n.text)}</b>${crumbs}</button><button class="ib" data-a="tmenu" ${ref} aria-label="Options for ${esc(n.text)}">${I.more}</button></div>`;
   }).join('');
   return subBar('Tracked items', 'Back to all lists') + `<main class="wrap">${rows ? `<p class="lead">Tap one to jump to it in its list.</p><div class="lists">${rows}</div>` : '<p class="empty">Nothing tracked yet. Open a task\u2019s \u22ee menu and tap Track.</p>'}</main>`;
@@ -623,7 +656,7 @@ function dayRows(start, n) {
     total += es.length;
     const tasks = es.map(e => {
       const nm = namesFor(e);
-      return `<div class="task"><div class="tn"><span>${esc(nm.part || nm.item)}</span><time>${esc(timeOf(e.at))}</time></div><div class="tk"><span class="pill c-${nm.color}">${esc(nm.list)}</span>${nm.part ? `<span>${esc(nm.ctx)}</span>` : ''}</div></div>`;
+      return `<div class="task"><div class="tn"><span>${esc(nm.part || nm.item)}</span><time>${esc(timeOf(e.at))}</time></div><div class="tk"><span class="pill ${nm.cls}">${esc(nm.list)}</span>${nm.part ? `<span>${esc(nm.ctx)}</span>` : ''}</div></div>`;
     }).join('');
     html += `<li class="day${es.length ? ' has' : ''}${today ? ' today' : ''}${fut ? ' fut' : ''}"><div class="dt"><b>${date.getDate()}</b><span>${WD[date.getDay()]}</span></div><div class="rail"></div><div class="dy">${tasks}${today && !es.length ? '<p class="none">Nothing yet today</p>' : ''}</div></li>`;
   }
@@ -640,12 +673,29 @@ function weekHTML(k) {
 const drafts = {};
 const isQuarterKey = k => /^\d{4}-Q[1-4]$/.test(k);
 const isSectionKey = k => /^\d{4}-Q[1-4]-(pre|end)$/.test(k);
-const isNoteKey = k => typeof k === 'string' && (isMondayKey(k) || isQuarterKey(k));
+/* Task notes live on the task itself; their key is t-<task id>. */
+const isTaskKey = k => typeof k === 'string' && /^t-[a-z0-9]+$/i.test(k);
+function findTask(id) {
+  for (const l of state.lists) for (const i of l.items) {
+    if (i.id === id) return { l, i, n: i, path: [] };
+    const f = findNode(i, id);
+    if (f) return { l, i, n: f.node, path: f.path };
+  }
+  return null;
+}
+const taskOf = k => isTaskKey(k) ? findTask(k.slice(2)) : null;
+function noteGet(k) { if (isTaskKey(k)) { const t = taskOf(k); return t ? t.n.note : null; } return state.notes[k]; }
+function noteSet(k, v) {
+  if (isTaskKey(k)) { const t = taskOf(k); if (t) { if (v) t.n.note = v; else delete t.n.note; } return; }
+  if (v) state.notes[k] = v; else delete state.notes[k];
+}
+const isNoteKey = k => typeof k === 'string' && (isMondayKey(k) || isQuarterKey(k) || (isTaskKey(k) && !!taskOf(k)));
 const SECTIONS = [
   { id: 'pre', name: 'Pre-quarter', hint: 'Goals and plans going into the quarter', ph: 'What do you want to get done this quarter?' },
   { id: 'end', name: 'Reflection', hint: 'Looking back at the end of the quarter', ph: 'How did the quarter go?' }
 ];
 function labelOf(k) {
+  if (isTaskKey(k)) { const t = taskOf(k); return t ? 'Note on ' + q(t.n.text) : 'Task note'; }
   if (isSectionKey(k)) return k.slice(0, 7) + ' \u00b7 ' + (k.endsWith('-pre') ? 'Pre-quarter' : 'Reflection');
   const mon = fromKey(k);
   return `Week ${weekNo(mon)} \u00b7 ${rangeOf(mon)}`;
@@ -658,6 +708,12 @@ function quarterMissing(y, q) {
 const editorHTML = (k, ph) => `<textarea class="in ned" data-k="${k}" placeholder="${ph}">${esc(drafts[k])}</textarea><div class="acts gap"><button class="btn" data-a="ncancel" data-k="${k}">Cancel</button><button class="btn go" data-a="nsave" data-k="${k}">Save</button></div>`;
 const savedHTML = (note, none) => `<div class="nb${note ? '' : ' blank'}">${note ? esc(note.text) : none}</div>${note && note.at ? `<p class="nmeta">Last saved ${esc(shortDate(new Date(note.at)))}, ${esc(timeOf(note.at))}</p>` : ''}`;
 function notesHTML(k) {
+  if (isTaskKey(k)) {
+    const t = taskOf(k), editing = typeof drafts[k] === 'string';
+    const crumbs = [t.n, ...t.path.slice().reverse()].map((x, j) => j ? `<span>&lt;</span><span>${esc(x.text)}</span>` : `<b>${esc(x.text)}</b>`).join('') + `<span>&lt;</span><span class="ln ${cls(t.l)}">${esc(t.l.name)}</span>`;
+    const body = editing ? editorHTML(k, 'Details, links or reminders for this task') : savedHTML(t.n.note, 'No note on this task yet.') + `<button class="btn go full" data-a="nedit" data-k="${k}">${I.edit}<span>Edit</span></button>`;
+    return subBar('Task note', 'Back') + `<main class="wrap"><p class="crumbs">${crumbs}</p>${body}</main>`;
+  }
   if (isQuarterKey(k)) {
     const y = +k.slice(0, 4), q = +k.slice(-1) - 1;
     const secs = SECTIONS.map(s => {
@@ -670,10 +726,11 @@ function notesHTML(k) {
   const body = editing ? editorHTML(k, 'How did this week go?') : savedHTML(state.notes[k], 'No notes for this week yet.') + `<button class="btn go full" data-a="nedit" data-k="${k}">${I.edit}<span>Edit</span></button>`;
   return subBar(`Week ${weekNo(mon)} notes`, 'Back') + `<main class="wrap"><p class="lead">${qLabel(mon)} \u00b7 ${rangeOf(mon)}</p>${body}</main>`;
 }
-const noteTitle = k => isQuarterKey(k) ? `${k} notes` : `Week ${weekNo(fromKey(k))} notes`;
+const noteTitle = k => isTaskKey(k) ? 'Task note' : isQuarterKey(k) ? `${k} notes` : `Week ${weekNo(fromKey(k))} notes`;
 function editNote(k) {
   ask({ title: 'Edit notes?', msg: labelOf(k), ok: 'Edit', done: () => {
-    drafts[k] = state.notes[k] ? state.notes[k].text : '';
+    const cur = noteGet(k);
+    drafts[k] = cur ? cur.text : '';
     render();
     const ta = $app.querySelector(`textarea[data-k="${k}"]`);
     if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
@@ -682,14 +739,14 @@ function editNote(k) {
 function saveNote(k) {
   const v = drafts[k] || '';
   ask({ title: 'Save notes?', msg: labelOf(k), ok: 'Save', done: () => {
-    if (v.trim()) state.notes[k] = { text: v.replace(/\s+$/, ''), at: Date.now() }; else delete state.notes[k];
+    noteSet(k, v.trim() ? { text: v.replace(/\s+$/, ''), at: Date.now() } : null);
     delete drafts[k];
     save(); render();
     toast(v.trim() ? 'Notes saved.' : 'Notes cleared.');
   } });
 }
 function cancelNote(k) {
-  const was = state.notes[k] ? state.notes[k].text : '';
+  const cur = noteGet(k), was = cur ? cur.text : '';
   if ((drafts[k] || '') === was) { delete drafts[k]; render(); return; }
   ask({ title: 'Discard changes?', msg: 'What you typed since the last save will be lost.', ok: 'Discard', bad: true, done: () => { delete drafts[k]; render(); } });
 }
@@ -707,7 +764,7 @@ function render() {
     case 'tn': html = notesHTML(view.w); title = noteTitle(view.w) + ' \u00b7 Lists'; break;
     default: html = homeHTML();
   }
-  $app.className = 'v-' + view.name + (view.name === 'list' ? ' c-' + getList(view.id).color : '');
+  $app.className = 'v-' + view.name + (view.name === 'list' ? ' ' + cls(getList(view.id)) : '');
   $app.innerHTML = html;
   document.title = title;
   $app.querySelectorAll('textarea[data-k]').forEach(ta => ta.addEventListener('input', () => { drafts[ta.dataset.k] = ta.value; }));
@@ -723,11 +780,12 @@ function hashOf(v) {
     case 'ty': return '#timeline-' + v.y;
     case 'tq': return '#timeline-' + v.y + '-q' + (v.q + 1);
     case 'tw': return '#week-' + v.w;
-    case 'tn': return '#notes-' + v.w.toLowerCase();
+    case 'tn': return '#notes-' + (isQuarterKey(v.w) ? v.w.toLowerCase() : v.w);
   }
   return '';
 }
 function parentOf(v) {
+  if (v.name === 'tn' && isTaskKey(v.w)) { const t = taskOf(v.w); return t ? { name: 'list', id: t.l.id } : { name: 'home' }; }
   if (v.name === 'tn' && isQuarterKey(v.w)) return { name: 'tq', y: +v.w.slice(0, 4), q: +v.w.slice(-1) - 1 };
   if (v.name === 'tw' || v.name === 'tn') { const { y, q } = quarterOf(fromKey(v.w)); return { name: 'tq', y, q }; }
   if (v.name === 'tq') return { name: 'ty', y: v.y };
@@ -755,6 +813,7 @@ function fromHash() {
   else if ((m = /^#timeline-(\d{4})$/.exec(h))) view = { name: 'ty', y: +m[1] };
   else if ((m = /^#timeline-(\d{4})-q([1-4])$/.exec(h))) view = { name: 'tq', y: +m[1], q: +m[2] - 1 };
   else if ((m = /^#(week|notes)-(\d{4}-\d{2}-\d{2})$/.exec(h))) view = { name: m[1] === 'week' ? 'tw' : 'tn', w: m[2] };
+  else if ((m = /^#notes-t-([a-z0-9]+)$/i.exec(h))) view = { name: 'tn', w: 't-' + m[1] };
   else if ((m = /^#notes-(\d{4})-q([1-4])$/i.exec(h))) view = { name: 'tn', w: `${m[1]}-Q${m[2]}` };
   else view = { name: 'home' };
   if (!validView(view)) view = { name: 'home' };
@@ -834,9 +893,11 @@ function menu(title, opts, note) {
 /* Every change goes through this: "Are you sure?" plus a small sum, so a stray tap can't change anything. */
 function ask({ title, msg, field, colors, ok = 'Confirm', bad = false, done }) {
   const a = 1 + Math.floor(Math.random() * 9), b = 1 + Math.floor(Math.random() * 9);
-  showOv(`<h2>${esc(title)}</h2>${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${field ? `<input class="in" id="f-name" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" maxlength="200" placeholder="${esc(field.ph || '')}" value="${esc(field.value || '')}">` : ''}${colors ? `<div class="sw" role="radiogroup" aria-label="Color">${COLOR_KEYS.map(c => `<button type="button" class="swc c-${c}${c === colors.value ? ' on' : ''}" data-c="${c}" role="radio" aria-checked="${c === colors.value}" aria-label="${COLORS[c]}"></button>`).join('')}</div>` : ''}<div class="math"><b>Are you sure?</b><label class="eq"><span>${a} + ${b} =</span><input id="f-ans" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" maxlength="3" aria-label="Answer to ${a} plus ${b}"></label></div><p class="err" role="alert"></p><div class="acts"><button class="btn" data-x>Cancel</button><button class="btn ${bad ? 'bad' : 'go'}" data-ok>${esc(ok)}</button></div>`);
+  showOv(`<h2>${esc(title)}</h2>${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${field ? `<input class="in" id="f-name" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" maxlength="200" placeholder="${esc(field.ph || '')}" value="${esc(field.value || '')}">` : ''}${colors ? `<div class="sw" role="radiogroup" aria-label="Color">${COLOR_KEYS.map(c => `<button type="button" class="swc c-${c}${c === colors.value ? ' on' : ''}${colors.stripes ? ' st' : ''}" data-c="${c}" role="radio" aria-checked="${c === colors.value}" aria-label="${COLORS[c]}"></button>`).join('')}</div><label class="tgl"><input type="checkbox" id="f-st"${colors.stripes ? ' checked' : ''}><span class="tgl-ui"></span><span>Stripes</span></label>` : ''}<div class="math"><b>Are you sure?</b><label class="eq"><span>${a} + ${b} =</span><input id="f-ans" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" maxlength="3" aria-label="Answer to ${a} plus ${b}"></label></div><p class="err" role="alert"></p><div class="acts"><button class="btn" data-x>Cancel</button><button class="btn ${bad ? 'bad' : 'go'}" data-ok>${esc(ok)}</button></div>`);
   const nm = $sh.querySelector('#f-name'), an = $sh.querySelector('#f-ans'), er = $sh.querySelector('.err');
-  let picked = colors ? colors.value : null;
+  let picked = colors ? colors.value : null, striped = colors ? !!colors.stripes : false;
+  const stEl = $sh.querySelector('#f-st');
+  if (stEl) stEl.onchange = () => { striped = stEl.checked; $sh.querySelectorAll('.swc').forEach(x => x.classList.toggle('st', striped)); };
   $sh.querySelectorAll('.swc').forEach(b => { b.onclick = () => { picked = b.dataset.c; $sh.querySelectorAll('.swc').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); }; });
   const fail = (m, el) => { er.textContent = m; $sh.classList.remove('shake'); void $sh.offsetWidth; $sh.classList.add('shake'); el.focus(); };
   const go = () => {
@@ -844,7 +905,7 @@ function ask({ title, msg, field, colors, ok = 'Confirm', bad = false, done }) {
     if (nm) { v = nm.value.trim(); if (!v) return fail('Type a name first.', nm); }
     if (!an.value.trim()) return fail('Answer the sum to confirm.', an);
     if (parseInt(an.value, 10) !== a + b) { an.value = ''; return fail('Not quite. Try again.', an); }
-    closeOv(() => done(v, picked));
+    closeOv(() => done(v, picked, striped));
   };
   if (nm) nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); an.focus(); } });
   an.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
@@ -855,15 +916,15 @@ function ask({ title, msg, field, colors, ok = 'Confirm', bad = false, done }) {
 
 /* ---------- actions ---------- */
 function addList() {
-  ask({ title: 'New list', field: { ph: 'List name' }, colors: { value: 'blue' }, ok: 'Add list', done: (name, color) => {
-    const l = { id: uid(), name, color, items: [] };
+  ask({ title: 'New list', field: { ph: 'List name' }, colors: { value: 'blue' }, ok: 'Add list', done: (name, color, stripes) => {
+    const l = { id: uid(), name, color, ...(stripes ? { stripes: true } : {}), items: [] };
     state.lists.push(l); save(); go({ name: 'list', id: l.id });
   } });
 }
 function listMenu(l) {
   menu(l.name, [
     { label: 'Rename', icon: I.edit, run: () => ask({ title: 'Rename list', field: { value: l.name, ph: 'List name' }, ok: 'Rename', done: v => { l.name = v; save(); render(); } }) },
-    { label: 'Change color', icon: I.color, run: () => ask({ title: 'List color', msg: l.name, colors: { value: l.color }, ok: 'Save color', done: (v, c) => { l.color = c; save(); render(); } }) },
+    { label: 'Color and stripes', icon: I.color, run: () => ask({ title: 'List color', msg: l.name, colors: { value: l.color, stripes: l.stripes }, ok: 'Save', done: (v, c, st) => { l.color = c; if (st) l.stripes = true; else delete l.stripes; save(); render(); } }) },
     { label: 'Delete list', icon: I.trash, bad: true, run: () => {
       const n = l.items.length;
       ask({ title: `Delete ${q(l.name)}?`, msg: (n ? `Its ${plural(n, 'item')} will be deleted too. ` : '') + "This can't be undone.", ok: 'Delete', bad: true, done: () => { state.lists = state.lists.filter(x => x !== l); save(); render(); } });
@@ -890,6 +951,7 @@ function checkNode(l, i, n) {
 function nodeMenu(l, i, n, k) {
   const opts = [{ label: 'Rename', icon: I.edit, run: () => ask({ title: k ? 'Rename part' : 'Rename item', field: { value: n.text, ph: 'Name' }, ok: 'Rename', done: v => { n.text = v; save(); render(); } }) }];
   opts.push({ label: n.tracked ? 'Stop tracking' : 'Track', icon: I.bookmark, run: () => toggleTrack(n) });
+  opts.push({ label: n.note ? 'Note' : 'Add note', icon: I.note, run: () => closeOv(() => go({ name: 'tn', w: 't-' + n.id })) });
   if (k < MAXD) opts.push({ label: 'Add part', icon: I.plus, run: () => ask({ title: 'Add part', msg: `Under ${q(n.text)}`, field: { ph: 'Part name' }, ok: 'Add', done: t => { n.parts.push({ id: uid(), text: t, done: false, open: true, parts: [] }); n.open = true; save(); render(); } }) });
   opts.push({ label: 'Delete', icon: I.trash, bad: true, run: () => {
     const below = countBelow(n);
@@ -1031,6 +1093,7 @@ $app.addEventListener('click', e => {
     case 'add': if (l) addItem(l); break;
     case 'tog': if (n) { n.open = !n.open; save(); render(); } break;
     case 'chk': if (n) checkNode(l, i, n); break;
+    case 'tnote': if (n) go({ name: 'tn', w: 't-' + n.id }); break;
     case 'nmenu': if (n) nodeMenu(l, i, n, f.depth); break;
   }
 });
@@ -1060,7 +1123,7 @@ if (inClaude) { try { window.claude.use('downloads').then(d => { downloads = d; 
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ view, drafts }));
 function start(d) {
-  if (d && d.drafts && typeof d.drafts === 'object') Object.entries(d.drafts).forEach(([k, v]) => { if ((isMondayKey(k) || isSectionKey(k)) && typeof v === 'string') drafts[k] = v; });
+  if (d && d.drafts && typeof d.drafts === 'object') Object.entries(d.drafts).forEach(([k, v]) => { if ((isMondayKey(k) || isSectionKey(k) || isTaskKey(k)) && typeof v === 'string') drafts[k] = v; });
   if (d && validView(d.view)) view = d.view; else fromHash();
   render();
 }
