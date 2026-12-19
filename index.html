@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Lists</title>
-<meta name="claude:search" content="A personal checklist app for a phone. Lists are sorted alphabetically, each in its own color, and fill up as their items get checked off; items open into dropdowns of smaller parts, nested several levels deep. A timeline goes from year to quarter to week, newest week on top, each week showing how many things were done and whether it has notes; tapping a week shows its seven days and what was checked off from which list. Every change asks a quick addition question first. Similar to a to-do list, habit tracker, task log or weekly journal.">
+<meta name="claude:search" content="A personal checklist app for a phone. Lists are sorted alphabetically, each in its own color, and fill up as their items get checked off; items open into dropdowns of smaller parts, nested several levels deep. Any task can be tracked: its checkbox gets an orange outline and yellow corner, and a Tracked page pinned above the lists shows each one as task, parent and list. A timeline goes from year to quarter to week, newest week on top, each week showing how many things were done and whether it has notes; tapping a week shows its seven days and what was checked off from which list. Every change asks a quick addition question first. Similar to a to-do list, habit tracker, task log or weekly journal.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101318" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -102,6 +102,25 @@ svg{display:block}
 .tx.tap{cursor:pointer}
 .ct{display:inline-block;margin-left:8px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .row .ib{margin:-9px 0 -9px 4px}
+/* Tracked tasks: orange outline and a yellow corner, as in the sketch. */
+:root{--ring:light-dark(#ea580c,#fb923c);--corner:light-dark(#facc15,#fde047)}
+.box.trk{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ring)}
+.box.trk::before{content:"";position:absolute;left:-2px;bottom:-2px;z-index:1;width:18px;height:18px;border-bottom-left-radius:7px;background:var(--corner);clip-path:polygon(0 0,0 100%,100% 100%);pointer-events:none}
+.row.flash{animation:fl 1.8s ease}
+@keyframes fl{0%,45%{background:var(--fill)}100%{background:transparent}}
+.corner{position:absolute;left:0;bottom:0;width:30px;height:30px;background:var(--corner);clip-path:polygon(0 0,0 100%,100% 100%);pointer-events:none}
+.trk-card{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;margin-bottom:14px;padding:12px 18px 12px 22px;border:2px solid var(--ring);border-radius:14px;overflow:hidden;text-align:left}
+.trk-card svg{flex:none;width:22px;height:22px;color:var(--ring)}
+.trk-card b{flex:1;font-weight:650}
+.trk-card span:last-child{color:var(--muted);font-size:15px}
+.trk-row{position:relative;display:flex;align-items:center;border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.trk-open{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-height:62px;padding:14px 4px 14px 40px;text-align:left}
+.trk-open b{display:inline-flex;align-items:center;gap:6px;font-weight:650;overflow-wrap:anywhere}
+.trk-open b svg{width:18px;height:18px;color:var(--accent)}
+.trk-open span{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.trk-open .ln{color:var(--accent);font-weight:600}
+.trk-row.done b{color:var(--muted);text-decoration:line-through}
+.trk-row .ib{position:relative;margin-right:4px}
 </style>
 
 <style>
@@ -237,6 +256,7 @@ const I = {
   cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   left: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   right: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bookmark: '<svg viewBox="0 0 24 24"><path d="M7 3h10v18l-5-4-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   color: '<svg viewBox="0 0 24 24"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   note: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   demo: '<svg viewBox="0 0 24 24"><path d="M4 6h9M4 12h9M4 18h6m6-4 2.5 2.5L22 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -261,14 +281,14 @@ function rng(s) {
 }
 function demoData() {
   const R = rng(20261217), mins = n => Math.floor(R() * n);
-  const node = ([text, done, parts]) => ({ id: uid(), text, done: !!done, open: true, parts: (parts || []).map(node) });
+  const node = ([text, done, parts, tracked]) => ({ id: uid(), text, done: !!done, open: true, parts: (parts || []).map(node), ...(tracked ? { tracked: true, trackedAt: Date.now() } : {}) });
   const mk = (name, color, items) => ({ id: uid(), name, color, demo: true, items: items.map(node) });
   const lists = [
-    mk('Groceries', 'green', [['Milk', 1], ['Eggs', 1], ['Bread'], ['Coffee', 1], ['Fruit', 0, [['Apples', 1], ['Bananas']]], ['Pasta']]),
-    mk('Gym', 'red', [['Push day', 0, [['Bench press', 1], ['Shoulder press', 1], ['Triceps']]], ['Pull day', 0, [['Rows'], ['Pull-ups'], ['Curls']]], ['Leg day', 0, [['Squats', 1], ['Lunges', 1]]], ['Stretching']]),
+    mk('Groceries', 'green', [['Milk', 1], ['Eggs', 1, 0, 1], ['Bread'], ['Coffee', 1], ['Fruit', 0, [['Apples', 1], ['Bananas']]], ['Pasta']]),
+    mk('Gym', 'red', [['Push day', 0, [['Bench press', 1], ['Shoulder press', 1], ['Triceps']]], ['Pull day', 0, [['Rows'], ['Pull-ups', 0, 0, 1], ['Curls']]], ['Leg day', 0, [['Squats', 1], ['Lunges', 1]]], ['Stretching']]),
     mk('Morning routine', 'yellow', [['Make bed', 1], ['Drink water', 1], ['10 min reading'], ['Check calendar']]),
-    mk('Semester prep', 'purple', [['Buy textbooks', 1], ['Set up course folders', 1], ['Read syllabi', 0, [['Finance', 0, [['Grading breakdown', 1], ['Key dates', 0, [['Midterm', 1], ['Final', 1], ['Assignments']]]]], ['Statistics', 1], ['Marketing']]], ['Plan weekly schedule']]),
-    mk('Apartment', 'teal', [['Laundry', 1], ['Vacuum'], ['Take out recycling'], ['Clean kitchen', 0, [['Dishes', 1], ['Counters'], ['Fridge', 0, [['Throw out old food', 1], ['Wipe shelves']]]]]]),
+    mk('Semester prep', 'purple', [['Buy textbooks', 1], ['Set up course folders', 1], ['Read syllabi', 0, [['Finance', 0, [['Grading breakdown', 1], ['Key dates', 0, [['Midterm', 1], ['Final', 1], ['Assignments', 0, 0, 1]]]]], ['Statistics', 1], ['Marketing']]], ['Plan weekly schedule', 0, 0, 1]]),
+    mk('Apartment', 'teal', [['Laundry', 1], ['Vacuum'], ['Take out recycling'], ['Clean kitchen', 0, [['Dishes', 1], ['Counters'], ['Fridge', 0, [['Throw out old food', 1], ['Wipe shelves', 0, 0, 1]]]]]]),
     mk('Weekend', 'blue', [['Call home', 1], ['Haircut', 1], ['Return library books', 1]])
   ];
   const log = [], nowMs = Date.now(), now = new Date();
@@ -346,7 +366,7 @@ function normalize(d) {
   const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim();
   const okId = v => (typeof v === 'string' && /^[a-z0-9]{1,40}$/i.test(v)) ? v : uid();
   const obj = x => x && typeof x === 'object';
-  const normNode = (n, d) => ({ id: okId(n.id), text: str(n.text) || 'Untitled', done: !!n.done, open: n.open !== false, parts: d < 6 && Array.isArray(n.parts) ? n.parts.filter(obj).map(p => normNode(p, d + 1)) : [] });
+  const normNode = (n, d) => ({ id: okId(n.id), text: str(n.text) || 'Untitled', done: !!n.done, open: n.open !== false, parts: d < 6 && Array.isArray(n.parts) ? n.parts.filter(obj).map(p => normNode(p, d + 1)) : [], ...(n.tracked === true ? { tracked: true, trackedAt: +n.trackedAt || 0 } : {}) });
   return { lists: d.lists.filter(obj).map(l => ({
     id: okId(l.id),
     name: str(l.name) || 'Untitled list',
@@ -399,6 +419,17 @@ try {
     localStorage.setItem(KEY + '-demo-back', '1');
   }
 } catch (e) { if (!state.lists.length) applyDemo(); }
+try {
+  if (!localStorage.getItem(KEY + '-demo-tracks')) {
+    [['Groceries', 'Eggs'], ['Gym', 'Pull day', 'Pull-ups'], ['Semester prep', 'Read syllabi', 'Finance', 'Key dates', 'Assignments'], ['Semester prep', 'Plan weekly schedule'], ['Apartment', 'Clean kitchen', 'Fridge', 'Wipe shelves']].forEach(([ln, ...p]) => {
+      const l = state.lists.find(x => x.demo && x.name === ln);
+      let n = l ? { parts: l.items } : null;
+      p.forEach(t => { n = n ? n.parts.find(x => x.text === t) : null; });
+      if (n && !n.tracked) { n.tracked = true; n.trackedAt = Date.now(); }
+    });
+    localStorage.setItem(KEY + '-demo-tracks', '1');
+  }
+} catch (e) {}
 save();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 
@@ -458,17 +489,17 @@ function homeHTML() {
     return `<div class="card c-${l.color}${has && n === 100 ? ' full' : ''}"><span class="fill" style="width:${n}%"></span><button class="open" data-a="open" data-l="${l.id}"><i class="dot"></i><b>${esc(l.name)}</b><span>${has ? n + '%' : 'Empty'}</span></button><button class="ib" data-a="lmenu" data-l="${l.id}" aria-label="Options for ${esc(l.name)}">${I.more}</button></div>`;
   }).join('');
   return `<header class="bar"><h1>Lists</h1><button class="ib" data-a="tl" aria-label="Timeline">${I.cal}</button><button class="ib" data-a="app" aria-label="More options">${I.more}</button></header>
-<main class="wrap">${ls.length ? `<div class="lists">${cards}</div>` : '<p class="empty">No lists yet.</p>'}<button class="add" data-a="newlist">${I.plus}<span>New list</span></button></main>`;
+<main class="wrap">${trackedCard()}${ls.length ? `<div class="lists">${cards}</div>` : '<p class="empty">No lists yet.</p>'}<button class="add" data-a="newlist">${I.plus}<span>New list</span></button></main>`;
 }
 
 function nodeHTML(i, n, k) {
   const kids = n.parts, hp = kids.length > 0, d = nodeDone(n), half = hp && !d && leaves(n).some(x => x.done);
   const ref = `data-i="${i.id}"${k ? ` data-p="${n.id}"` : ''}`, dn = kids.filter(nodeDone).length;
   const tw = hp ? `<button class="tw" data-a="tog" ${ref} aria-expanded="${n.open}" aria-label="${n.open ? 'Hide' : 'Show'} parts">${I.tri}</button>` : '<span class="sp"></span>';
-  const bx = `<button class="box${d ? ' on' : ''}${half ? ' half' : ''}" role="checkbox" aria-checked="${d ? 'true' : half ? 'mixed' : 'false'}" aria-label="${esc(n.text)}" data-a="chk" ${ref}>${d ? I.check : half ? I.dash : ''}</button>`;
+  const bx = `<button class="box${d ? ' on' : ''}${half ? ' half' : ''}${n.tracked ? ' trk' : ''}" role="checkbox" aria-checked="${d ? 'true' : half ? 'mixed' : 'false'}" aria-label="${esc(n.text)}${n.tracked ? ' (tracked)' : ''}" data-a="chk" ${ref}>${d ? I.check : half ? I.dash : ''}</button>`;
   const tx = `<span class="tx${d ? ' done' : ''}${hp ? ' tap' : ''}"${hp ? ` data-a="tog" ${ref}` : ''}>${esc(n.text)}${hp ? `<span class="ct">${dn}/${kids.length}</span>` : ''}</span>`;
   const sub = hp && n.open ? `<ul class="parts">${kids.map(c => nodeHTML(i, c, k + 1)).join('')}</ul>` : '';
-  return `<li class="${k ? 'part' : 'item'}${hp ? ' hasp' : ''}${hp && !n.open ? ' shut' : ''}" style="--k:${k}"><div class="row">${tw}${bx}${tx}<button class="ib" data-a="nmenu" ${ref} aria-label="Options for ${esc(n.text)}">${I.more}</button></div>${sub}</li>`;
+  return `<li class="${k ? 'part' : 'item'}${hp ? ' hasp' : ''}${hp && !n.open ? ' shut' : ''}" style="--k:${k}" data-n="${n.id}"><div class="row">${tw}${bx}${tx}<button class="ib" data-a="nmenu" ${ref} aria-label="Options for ${esc(n.text)}">${I.more}</button></div>${sub}</li>`;
 }
 
 function listHTML(l) {
@@ -476,6 +507,54 @@ function listHTML(l) {
   return `<header class="bar sub"><button class="ib" data-a="back" aria-label="Back to all lists">${I.back}</button><h1>${esc(l.name)}</h1><span class="hp">${has ? n + '%' : ''}</span></header>
 <div class="prog"><i style="width:${n}%"></i></div>
 <main class="wrap">${has ? `<ul class="tree">${l.items.map(i => nodeHTML(i, i, 0)).join('')}</ul>` : '<p class="empty">Nothing on this list yet.</p>'}<button class="add" data-a="add">${I.plus}<span>Add item</span></button></main>`;
+}
+
+/* ---------- tracked tasks ---------- */
+function trackedAll() {
+  const out = [];
+  sorted().forEach(l => {
+    const walk = (i, n, path) => { if (n.tracked) out.push({ l, i, n, path }); n.parts.forEach(c => walk(i, c, path.concat(n))); };
+    l.items.forEach(i => walk(i, i, []));
+  });
+  return out;
+}
+function trackedCard() {
+  const n = trackedAll().length;
+  return `<button class="trk-card" data-a="tr"><span class="corner"></span>${I.bookmark}<b>Tracked</b><span>${n ? plural(n, 'task') : 'None yet'}</span></button>`;
+}
+/* Each row reads: task < its parents < list, like the sketch. */
+function trackedHTML() {
+  const rows = trackedAll().map(({ l, i, n, path }) => {
+    const d = nodeDone(n), ref = `data-l="${l.id}" data-i="${i.id}" data-p="${n === i ? '' : n.id}"`;
+    const crumbs = path.slice().reverse().map(x => `<span>&lt;</span><span>${esc(x.text)}</span>`).join('') + `<span>&lt;</span><span class="ln c-${l.color}">${esc(l.name)}</span>`;
+    return `<div class="trk-row${d ? ' done' : ''}"><span class="corner"></span><button class="trk-open" data-a="goto" ${ref}><b>${d ? I.check : ''}${esc(n.text)}</b>${crumbs}</button><button class="ib" data-a="tmenu" ${ref} aria-label="Options for ${esc(n.text)}">${I.more}</button></div>`;
+  }).join('');
+  return subBar('Tracked items', 'Back to all lists') + `<main class="wrap">${rows ? `<p class="lead">Tap one to jump to it in its list.</p><div class="lists">${rows}</div>` : '<p class="empty">Nothing tracked yet. Open a task\u2019s \u22ee menu and tap Track.</p>'}</main>`;
+}
+function toggleTrack(n) {
+  ask({
+    title: n.tracked ? `Stop tracking ${q(n.text)}?` : `Track ${q(n.text)}?`,
+    msg: n.tracked ? 'It comes off the Tracked page.' : 'It shows on the Tracked page, and its checkbox gets a yellow corner.',
+    ok: n.tracked ? 'Stop tracking' : 'Track',
+    done: () => { if (n.tracked) { delete n.tracked; delete n.trackedAt; } else { n.tracked = true; n.trackedAt = Date.now(); } save(); render(); }
+  });
+}
+/* Open the task's list with every level above it expanded, scroll to it and flash it. */
+function reveal(lid, iid, pid) {
+  const l = getList(lid), i = l ? l.items.find(x => x.id === iid) : null;
+  if (!i) return;
+  const f = pid ? findNode(i, pid) : null;
+  if (pid && !f) return;
+  if (f) f.path.forEach(x => { x.open = true; });
+  save();
+  go({ name: 'list', id: lid });
+  const li = $app.querySelector(`li[data-n="${pid || iid}"]`);
+  if (li) {
+    li.scrollIntoView({ block: 'center' });
+    const r = li.querySelector(':scope > .row');
+    r.classList.add('flash');
+    setTimeout(() => r.classList.remove('flash'), 1900);
+  }
 }
 
 /* ---------- timeline: year -> quarter -> week -> 7 days ---------- */
@@ -620,6 +699,7 @@ function render() {
   let html, title = 'Lists';
   switch (view.name) {
     case 'list': { const l = getList(view.id); html = listHTML(l); title = l.name + ' \u00b7 Lists'; break; }
+    case 'tr': html = trackedHTML(); title = 'Tracked \u00b7 Lists'; break;
     case 'tl': html = yearsHTML(); title = 'Timeline \u00b7 Lists'; break;
     case 'ty': html = quartersHTML(view.y); title = view.y + ' \u00b7 Timeline'; break;
     case 'tq': html = weeksHTML(view.y, view.q); title = `${view.y}-Q${view.q + 1} \u00b7 Timeline`; break;
@@ -638,6 +718,7 @@ const base = () => location.href.split('#')[0];
 function hashOf(v) {
   switch (v.name) {
     case 'list': return '#list-' + v.id;
+    case 'tr': return '#tracked';
     case 'tl': return '#timeline';
     case 'ty': return '#timeline-' + v.y;
     case 'tq': return '#timeline-' + v.y + '-q' + (v.q + 1);
@@ -656,7 +737,7 @@ function parentOf(v) {
 function validView(v) {
   if (!v || typeof v !== 'object') return false;
   switch (v.name) {
-    case 'home': case 'tl': return true;
+    case 'home': case 'tl': case 'tr': return true;
     case 'list': return !!getList(v.id);
     case 'ty': return Number.isInteger(v.y);
     case 'tq': return Number.isInteger(v.y) && Number.isInteger(v.q) && v.q >= 0 && v.q < 4;
@@ -669,6 +750,7 @@ function fromHash() {
   const h = location.hash;
   let m;
   if ((m = /^#list-([a-z0-9]+)$/i.exec(h))) view = { name: 'list', id: m[1] };
+  else if (h === '#tracked') view = { name: 'tr' };
   else if (h === '#timeline') view = { name: 'tl' };
   else if ((m = /^#timeline-(\d{4})$/.exec(h))) view = { name: 'ty', y: +m[1] };
   else if ((m = /^#timeline-(\d{4})-q([1-4])$/.exec(h))) view = { name: 'tq', y: +m[1], q: +m[2] - 1 };
@@ -807,6 +889,7 @@ function checkNode(l, i, n) {
 }
 function nodeMenu(l, i, n, k) {
   const opts = [{ label: 'Rename', icon: I.edit, run: () => ask({ title: k ? 'Rename part' : 'Rename item', field: { value: n.text, ph: 'Name' }, ok: 'Rename', done: v => { n.text = v; save(); render(); } }) }];
+  opts.push({ label: n.tracked ? 'Stop tracking' : 'Track', icon: I.bookmark, run: () => toggleTrack(n) });
   if (k < MAXD) opts.push({ label: 'Add part', icon: I.plus, run: () => ask({ title: 'Add part', msg: `Under ${q(n.text)}`, field: { ph: 'Part name' }, ok: 'Add', done: t => { n.parts.push({ id: uid(), text: t, done: false, open: true, parts: [] }); n.open = true; save(); render(); } }) });
   opts.push({ label: 'Delete', icon: I.trash, bad: true, run: () => {
     const below = countBelow(n);
@@ -925,6 +1008,17 @@ $app.addEventListener('click', e => {
     case 'app': appMenu(); break;
     case 'back': goBack(); break;
     case 'tl': go({ name: 'tl' }); break;
+    case 'tr': go({ name: 'tr' }); break;
+    case 'goto': reveal(t.dataset.l, t.dataset.i, t.dataset.p); break;
+    case 'tmenu': {
+      const ll = getList(t.dataset.l), ii = ll ? ll.items.find(x => x.id === t.dataset.i) : null;
+      const nn = ii ? (t.dataset.p ? (findNode(ii, t.dataset.p) || {}).node : ii) : null;
+      if (nn) menu(nn.text, [
+        { label: 'Show in list', icon: I.right, run: () => closeOv(() => reveal(ll.id, ii.id, t.dataset.p)) },
+        { label: 'Stop tracking', icon: I.bookmark, bad: true, run: () => toggleTrack(nn) }
+      ]);
+      break;
+    }
     case 'ty': go({ name: 'ty', y: +t.dataset.y }); break;
     case 'tq': go({ name: 'tq', y: +t.dataset.y, q: +t.dataset.q }); break;
     case 'tw': go({ name: 'tw', w: t.dataset.w }); break;
