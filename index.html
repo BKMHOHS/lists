@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Lists</title>
-<meta name="claude:search" content="A personal checklist app for a phone. Lists are sorted alphabetically and fill with blue as their items get checked off; each list holds items that can open into a dropdown of smaller parts. A timeline goes from year to quarter to week, newest week on top, each week showing how many things were done and whether it has notes; tapping a week shows its seven days and what was checked off from which list. Every change asks a quick addition question first. Similar to a to-do list, habit tracker, task log or weekly journal.">
+<meta name="claude:search" content="A personal checklist app for a phone. Lists are sorted alphabetically, each in its own color, and fill up as their items get checked off; items open into dropdowns of smaller parts, nested several levels deep. A timeline goes from year to quarter to week, newest week on top, each week showing how many things were done and whether it has notes; tapping a week shows its seven days and what was checked off from which list. Every change asks a quick addition question first. Similar to a to-do list, habit tracker, task log or weekly journal.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101318" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -55,29 +55,42 @@ svg{display:block}
 .open b{flex:1;font-weight:600;overflow-wrap:anywhere}
 .open span{color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
 .card .ib{position:relative;margin-right:4px}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.c-blue{--accent:light-dark(#1e5be0,#6e9cff);--fill:light-dark(#d8e5ff,#1d3260);--fill-done:light-dark(#b9d0ff,#27498f)}
+.c-teal{--accent:light-dark(#0f766e,#4fd1c5);--fill:light-dark(#cdf1ec,#123c3a);--fill-done:light-dark(#a3e4dc,#1a5752)}
+.c-green{--accent:light-dark(#15803d,#5fd38a);--fill:light-dark(#d5f3de,#163d24);--fill-done:light-dark(#b0e7c1,#1f5a33)}
+.c-yellow{--accent:light-dark(#a16207,#f2c94c);--fill:light-dark(#fbefc4,#3d3312);--fill-done:light-dark(#f6e08f,#5a4a17)}
+.c-orange{--accent:light-dark(#c2410c,#ff9a5c);--fill:light-dark(#ffe2d1,#45261a);--fill-done:light-dark(#ffc6a6,#663523)}
+.c-red{--accent:light-dark(#c81e1e,#ff7a7a);--fill:light-dark(#fddcdc,#46191b);--fill-done:light-dark(#fab8b8,#6a2426)}
+.c-pink{--accent:light-dark(#be185d,#f78fc0);--fill:light-dark(#fbdcea,#43192d);--fill-done:light-dark(#f5b6d3,#652542)}
+.c-purple{--accent:light-dark(#6d28d9,#b28cff);--fill:light-dark(#e8ddfd,#2e2150);--fill-done:light-dark(#d2bffb,#44307a)}
+.c-gray{--accent:light-dark(#4b5563,#aab2bd);--fill:light-dark(#e5e7eb,#262b33);--fill-done:light-dark(#cfd4da,#353b45)}
+.sw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
+.swc{aspect-ratio:1;border:3px solid var(--bg);border-radius:50%;background:var(--accent)}
+.swc.on{box-shadow:0 0 0 3px var(--ink)}
 </style>
 
 <style>
-:root{--x0:46px;--px:72px}
+/* Tree: each level is indented 42px (--k = depth). Lines run from a box's centre down to its children. */
 .tree,.parts{list-style:none;margin:0;padding:0}
-.tree{border:1px solid var(--rule);border-radius:14px;padding:4px 0}
+.tree{--k:0;border:1px solid var(--rule);border-radius:14px;padding:4px 0}
 .tree li{position:relative}
-.tree>li::before,.parts::before,.parts>li::before,.parts>li::after{content:"";position:absolute;left:var(--x0);background:var(--line)}
-.tree>li::before{width:2px;top:0;bottom:0}
+.tree>li::before,.parts::before,.parts>li::before,.parts>li::after{content:"";position:absolute;background:var(--line)}
+.tree>li::before{left:40px;width:2px;top:0;bottom:0}
 .tree>li:first-child::before{top:26px}
 .tree>li:last-child::before{bottom:auto;height:26px}
 .tree>li:only-child::before{display:none}
 .parts{position:relative}
-.parts::before{width:2px;top:-13px;height:13px}
-.parts>li::before{width:2px;top:0;bottom:0}
+.parts::before{left:calc(40px + var(--k) * 42px);width:2px;top:-13px;height:13px}
+.parts>li::before{left:calc(40px + (var(--k) - 1) * 42px);width:2px;top:0;bottom:0}
 .parts>li:last-child::before{bottom:auto;height:27px}
-.parts>li::after{height:2px;top:25px;width:calc(var(--px) - var(--x0))}
-.row{display:flex;align-items:flex-start;padding:13px 4px 13px 8px}
-.part>.row{padding-left:var(--px)}
-.tw,.sp{flex:none;width:26px;height:26px}
+.parts>li::after{left:calc(40px + (var(--k) - 1) * 42px);top:25px;height:2px;width:30px}
+.parts>li.hasp::after{width:10px}
+.row{display:flex;align-items:flex-start;padding:13px 4px 13px calc(8px + var(--k) * 42px)}
+.tw,.sp{flex:none;width:20px;height:26px}
 .tw{position:relative;display:grid;place-items:center;color:var(--muted)}
-.tw::after{content:"";position:absolute;inset:-9px -4px -9px -8px}
-.tw svg{width:18px;height:18px;transition:transform .2s}
+.tw::after{content:"";position:absolute;inset:-9px -4px -9px -10px}
+.tw svg{width:16px;height:16px;transition:transform .2s}
 .shut>.row .tw svg{transform:rotate(-90deg)}
 .box{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--boxl);border-radius:7px;background:var(--bg);transition:background .15s,border-color .15s}
 .box::after{content:"";position:absolute;inset:-10px}
@@ -224,6 +237,7 @@ const I = {
   cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   left: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   right: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  color: '<svg viewBox="0 0 24 24"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   note: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   demo: '<svg viewBox="0 0 24 24"><path d="M4 6h9M4 12h9M4 18h6m6-4 2.5 2.5L22 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
@@ -237,6 +251,8 @@ const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate()
 const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
+const COLORS = { blue: 'Blue', teal: 'Teal', green: 'Green', yellow: 'Yellow', orange: 'Orange', red: 'Red', pink: 'Pink', purple: 'Purple', gray: 'Gray' };
+const COLOR_KEYS = Object.keys(COLORS);
 
 /* ---------- data ---------- */
 /* Demo: example lists plus about two months of example check-offs, all marked demo so they can be removed in one go. */
@@ -245,21 +261,24 @@ function rng(s) {
 }
 function demoData() {
   const R = rng(20261217), mins = n => Math.floor(R() * n);
-  const mk = (name, items) => ({ id: uid(), name, demo: true, items: items.map(([text, done, parts]) => ({ id: uid(), text, done: !!done, open: true, parts: (parts || []).map(([t, d]) => ({ id: uid(), text: t, done: !!d })) })) });
+  const node = ([text, done, parts]) => ({ id: uid(), text, done: !!done, open: true, parts: (parts || []).map(node) });
+  const mk = (name, color, items) => ({ id: uid(), name, color, demo: true, items: items.map(node) });
   const lists = [
-    mk('Groceries', [['Milk', 1], ['Eggs', 1], ['Bread'], ['Coffee', 1], ['Fruit', 0, [['Apples', 1], ['Bananas']]], ['Pasta']]),
-    mk('Gym', [['Push day', 0, [['Bench press', 1], ['Shoulder press', 1], ['Triceps']]], ['Pull day', 0, [['Rows'], ['Pull-ups'], ['Curls']]], ['Leg day', 0, [['Squats', 1], ['Lunges', 1]]], ['Stretching']]),
-    mk('Morning routine', [['Make bed', 1], ['Drink water', 1], ['10 min reading'], ['Check calendar']]),
-    mk('Semester prep', [['Buy textbooks', 1], ['Set up course folders', 1], ['Read syllabi', 0, [['Finance', 1], ['Statistics', 1], ['Marketing']]], ['Plan weekly schedule']]),
-    mk('Apartment', [['Laundry', 1], ['Vacuum'], ['Take out recycling'], ['Clean kitchen', 0, [['Dishes', 1], ['Counters'], ['Fridge']]]]),
-    mk('Weekend', [['Call home', 1], ['Haircut', 1], ['Return library books', 1]])
+    mk('Groceries', 'green', [['Milk', 1], ['Eggs', 1], ['Bread'], ['Coffee', 1], ['Fruit', 0, [['Apples', 1], ['Bananas']]], ['Pasta']]),
+    mk('Gym', 'red', [['Push day', 0, [['Bench press', 1], ['Shoulder press', 1], ['Triceps']]], ['Pull day', 0, [['Rows'], ['Pull-ups'], ['Curls']]], ['Leg day', 0, [['Squats', 1], ['Lunges', 1]]], ['Stretching']]),
+    mk('Morning routine', 'yellow', [['Make bed', 1], ['Drink water', 1], ['10 min reading'], ['Check calendar']]),
+    mk('Semester prep', 'purple', [['Buy textbooks', 1], ['Set up course folders', 1], ['Read syllabi', 0, [['Finance', 0, [['Grading breakdown', 1], ['Key dates', 0, [['Midterm', 1], ['Final', 1], ['Assignments']]]]], ['Statistics', 1], ['Marketing']]], ['Plan weekly schedule']]),
+    mk('Apartment', 'teal', [['Laundry', 1], ['Vacuum'], ['Take out recycling'], ['Clean kitchen', 0, [['Dishes', 1], ['Counters'], ['Fridge', 0, [['Throw out old food', 1], ['Wipe shelves']]]]]]),
+    mk('Weekend', 'blue', [['Call home', 1], ['Haircut', 1], ['Return library books', 1]])
   ];
   const log = [], nowMs = Date.now(), now = new Date();
-  const add = (day, h, m, ln, it, pt) => {
+  const add = (day, h, m, ln, ...path) => {
     const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime();
     if (at > nowMs) return;
-    const l = lists.find(x => x.name === ln), i = l.items.find(x => x.text === it), p = pt ? i.parts.find(x => x.text === pt) : null;
-    log.push({ at, listId: l.id, list: l.name, itemId: i.id, item: i.text, partId: p ? p.id : '', part: p ? p.text : '', demo: true });
+    const l = lists.find(x => x.name === ln), i = l.items.find(x => x.text === path[0]);
+    let n = i;
+    path.slice(1).forEach(t => { n = n.parts.find(x => x.text === t); });
+    log.push({ at, listId: l.id, list: l.name, itemId: i.id, item: i.text, partId: n === i ? '' : n.id, part: n === i ? '' : n.text, demo: true });
   };
   const daysAgo = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
   const gym = { 1: ['Push day', ['Bench press', 'Shoulder press', 'Triceps']], 3: ['Pull day', ['Rows', 'Pull-ups', 'Curls']], 5: ['Leg day', ['Squats', 'Lunges']] };
@@ -290,12 +309,14 @@ function demoData() {
     if ((w === 1 || w === 4) && R() < .7) add(d, 21, mins(40), 'Apartment', 'Clean kitchen', 'Dishes');
     if (w === 4 && R() < .4) add(d, 21, 45 + mins(10), 'Apartment', 'Clean kitchen', 'Counters');
   }
-  add(daysAgo(33), 21, 40, 'Apartment', 'Clean kitchen', 'Fridge');
+  add(daysAgo(33), 21, 40, 'Apartment', 'Clean kitchen', 'Fridge', 'Throw out old food');
   add(daysAgo(19), 14, 20, 'Weekend', 'Haircut');
   add(daysAgo(11), 16, 5, 'Weekend', 'Return library books');
   add(daysAgo(6), 15, 30, 'Semester prep', 'Buy textbooks');
   add(daysAgo(4), 20, 10, 'Semester prep', 'Set up course folders');
-  add(daysAgo(3), 21, 0, 'Semester prep', 'Read syllabi', 'Finance');
+  add(daysAgo(3), 21, 0, 'Semester prep', 'Read syllabi', 'Finance', 'Grading breakdown');
+  add(daysAgo(2), 20, 30, 'Semester prep', 'Read syllabi', 'Finance', 'Key dates', 'Midterm');
+  add(daysAgo(2), 20, 34, 'Semester prep', 'Read syllabi', 'Finance', 'Key dates', 'Final');
   add(daysAgo(1), 19, 45, 'Semester prep', 'Read syllabi', 'Statistics');
   log.sort((a, b) => a.at - b.at);
   const notes = {}, thisMon = mondayOf(now);
@@ -325,17 +346,13 @@ function normalize(d) {
   const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim();
   const okId = v => (typeof v === 'string' && /^[a-z0-9]{1,40}$/i.test(v)) ? v : uid();
   const obj = x => x && typeof x === 'object';
+  const normNode = (n, d) => ({ id: okId(n.id), text: str(n.text) || 'Untitled', done: !!n.done, open: n.open !== false, parts: d < 6 && Array.isArray(n.parts) ? n.parts.filter(obj).map(p => normNode(p, d + 1)) : [] });
   return { lists: d.lists.filter(obj).map(l => ({
     id: okId(l.id),
     name: str(l.name) || 'Untitled list',
+    color: COLOR_KEYS.includes(l.color) ? l.color : 'blue',
     ...(l.demo === true ? { demo: true } : {}),
-    items: (Array.isArray(l.items) ? l.items : []).filter(obj).map(i => ({
-      id: okId(i.id),
-      text: str(i.text) || 'Untitled',
-      done: !!i.done,
-      open: i.open !== false,
-      parts: (Array.isArray(i.parts) ? i.parts : []).filter(obj).map(p => ({ id: okId(p.id), text: str(p.text) || 'Untitled', done: !!p.done }))
-    }))
+    items: (Array.isArray(l.items) ? l.items : []).filter(obj).map(i => normNode(i, 0))
   })),
   /* Timeline: one entry each time something is checked off. Saves from before the timeline have none. */
   log: (Array.isArray(d.log) ? d.log : []).filter(e => obj(e) && Number.isFinite(+e.at)).map(e => ({
@@ -373,43 +390,62 @@ function clearDemo() {
 }
 const hasDemo = () => state.lists.some(l => l.demo || isPlaceholder(l)) || state.log.some(e => e.demo) || Object.values(state.notes).some(n => n.demo);
 
-/* The app starts empty. Example data left from earlier versions is cleared once. */
+/* New installs start with the demo. It also comes back once where an earlier version cleared it. Remove demo data clears it for good. */
 let state = load();
-if (!state) { state = { lists: [], log: [], notes: {} }; save(); }
+if (!state) state = { lists: [], log: [], notes: {} };
 try {
-  if (!localStorage.getItem(KEY + '-clean-start')) {
-    if (hasDemo()) { clearDemo(); save(); }
-    localStorage.setItem(KEY + '-clean-start', '1');
+  if (!localStorage.getItem(KEY + '-demo-back')) {
+    if (!hasDemo()) applyDemo();
+    localStorage.setItem(KEY + '-demo-back', '1');
   }
-} catch (e) {}
+} catch (e) { if (!state.lists.length) applyDemo(); }
+save();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 
 const getList = id => state.lists.find(l => l.id === id);
 const sorted = () => state.lists.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-const itemDone = i => i.parts.length ? i.parts.every(p => p.done) : i.done;
-const itemProg = i => i.parts.length ? i.parts.filter(p => p.done).length / i.parts.length : (i.done ? 1 : 0);
-const listProg = l => l.items.length ? l.items.reduce((s, i) => s + itemProg(i), 0) / l.items.length : 0;
+/* Items can hold parts, and parts can hold parts, up to MAXD levels below the item. */
+const MAXD = 4;
+const leaves = n => n.parts.length ? n.parts.flatMap(leaves) : [n];
+const nodeDone = n => n.parts.length ? n.parts.every(nodeDone) : n.done;
+const nodeProg = n => n.parts.length ? n.parts.reduce((s, c) => s + nodeProg(c), 0) / n.parts.length : (n.done ? 1 : 0);
+const countBelow = n => n.parts.reduce((s, c) => s + 1 + countBelow(c), 0);
+const listProg = l => l.items.length ? l.items.reduce((s, i) => s + nodeProg(i), 0) / l.items.length : 0;
+function findNode(root, id, path = []) {
+  for (const c of root.parts) {
+    if (c.id === id) return { node: c, parent: root, path: path.concat(root), depth: path.length + 1 };
+    const f = findNode(c, id, path.concat(root));
+    if (f) return f;
+  }
+  return null;
+}
 const pctOf = l => { const x = listProg(l); return x >= 1 ? 100 : Math.floor(x * 100); };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const timeOf = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-function logDone(l, i, p) {
-  state.log.push({ at: Date.now(), listId: l.id, list: l.name, itemId: i.id, item: i.text, partId: p ? p.id : '', part: p ? p.text : '' });
+function logDone(l, i, n) {
+  const top = n === i;
+  state.log.push({ at: Date.now(), listId: l.id, list: l.name, itemId: i.id, item: i.text, partId: top ? '' : n.id, part: top ? '' : n.text });
 }
 /* Unchecking takes back the most recent check-off of that thing. */
-function logUndo(l, i, p) {
-  const pid = p ? p.id : '';
+function logUndo(l, i, n) {
+  const pid = n === i ? '' : n.id;
   for (let k = state.log.length - 1; k >= 0; k--) {
     const e = state.log[k];
     if (e.listId === l.id && e.itemId === i.id && e.partId === pid) { state.log.splice(k, 1); return; }
   }
 }
-/* Show current names if the list or item still exists (so renames carry over), else the names saved at the time. */
+/* Show current names and colors if the list or item still exists (so renames carry over), else what was saved at the time. */
 function namesFor(e) {
-  const l = getList(e.listId), i = l ? l.items.find(x => x.id === e.itemId) : null, p = i && e.partId ? i.parts.find(x => x.id === e.partId) : null;
-  return { list: l ? l.name : e.list, item: i ? i.text : e.item, part: e.partId ? (p ? p.text : e.part) : '' };
+  const l = getList(e.listId), i = l ? l.items.find(x => x.id === e.itemId) : null, f = i && e.partId ? findNode(i, e.partId) : null;
+  return {
+    list: l ? l.name : e.list, color: l ? l.color : 'blue',
+    item: i ? i.text : e.item,
+    part: e.partId ? (f ? f.node.text : e.part) : '',
+    ctx: f ? f.path.map(x => x.text).join(' \u203a ') : (i ? i.text : e.item)
+  };
 }
 
 /* ---------- screens ---------- */
@@ -419,29 +455,27 @@ function homeHTML() {
   const ls = sorted();
   const cards = ls.map(l => {
     const n = pctOf(l), has = l.items.length > 0;
-    return `<div class="card${has && n === 100 ? ' full' : ''}"><span class="fill" style="width:${n}%"></span><button class="open" data-a="open" data-l="${l.id}"><b>${esc(l.name)}</b><span>${has ? n + '%' : 'Empty'}</span></button><button class="ib" data-a="lmenu" data-l="${l.id}" aria-label="Options for ${esc(l.name)}">${I.more}</button></div>`;
+    return `<div class="card c-${l.color}${has && n === 100 ? ' full' : ''}"><span class="fill" style="width:${n}%"></span><button class="open" data-a="open" data-l="${l.id}"><i class="dot"></i><b>${esc(l.name)}</b><span>${has ? n + '%' : 'Empty'}</span></button><button class="ib" data-a="lmenu" data-l="${l.id}" aria-label="Options for ${esc(l.name)}">${I.more}</button></div>`;
   }).join('');
   return `<header class="bar"><h1>Lists</h1><button class="ib" data-a="tl" aria-label="Timeline">${I.cal}</button><button class="ib" data-a="app" aria-label="More options">${I.more}</button></header>
 <main class="wrap">${ls.length ? `<div class="lists">${cards}</div>` : '<p class="empty">No lists yet.</p>'}<button class="add" data-a="newlist">${I.plus}<span>New list</span></button></main>`;
 }
 
-function box(on, half, a, iid, pid, label) {
-  return `<button class="box${on ? ' on' : ''}${half ? ' half' : ''}" role="checkbox" aria-checked="${on ? 'true' : half ? 'mixed' : 'false'}" aria-label="${esc(label)}" data-a="${a}" data-i="${iid}"${pid ? ` data-p="${pid}"` : ''}>${on ? I.check : half ? I.dash : ''}</button>`;
-}
-
-function itemHTML(i) {
-  const hp = i.parts.length > 0, d = itemDone(i), dn = i.parts.filter(p => p.done).length, half = hp && !d && dn > 0;
-  const tw = hp ? `<button class="tw" data-a="tog" data-i="${i.id}" aria-expanded="${i.open}" aria-label="${i.open ? 'Hide' : 'Show'} parts">${I.tri}</button>` : '<span class="sp"></span>';
-  const tx = `<span class="tx${d ? ' done' : ''}${hp ? ' tap' : ''}"${hp ? ` data-a="tog" data-i="${i.id}"` : ''}>${esc(i.text)}${hp ? `<span class="ct">${dn}/${i.parts.length}</span>` : ''}</span>`;
-  const parts = hp && i.open ? `<ul class="parts">${i.parts.map(p => `<li class="part"><div class="row">${box(p.done, false, 'pchk', i.id, p.id, p.text)}<span class="tx${p.done ? ' done' : ''}">${esc(p.text)}</span><button class="ib" data-a="pmenu" data-i="${i.id}" data-p="${p.id}" aria-label="Options for ${esc(p.text)}">${I.more}</button></div></li>`).join('')}</ul>` : '';
-  return `<li class="item${hp && !i.open ? ' shut' : ''}"><div class="row">${tw}${box(d, half, 'chk', i.id, '', i.text)}${tx}<button class="ib" data-a="imenu" data-i="${i.id}" aria-label="Options for ${esc(i.text)}">${I.more}</button></div>${parts}</li>`;
+function nodeHTML(i, n, k) {
+  const kids = n.parts, hp = kids.length > 0, d = nodeDone(n), half = hp && !d && leaves(n).some(x => x.done);
+  const ref = `data-i="${i.id}"${k ? ` data-p="${n.id}"` : ''}`, dn = kids.filter(nodeDone).length;
+  const tw = hp ? `<button class="tw" data-a="tog" ${ref} aria-expanded="${n.open}" aria-label="${n.open ? 'Hide' : 'Show'} parts">${I.tri}</button>` : '<span class="sp"></span>';
+  const bx = `<button class="box${d ? ' on' : ''}${half ? ' half' : ''}" role="checkbox" aria-checked="${d ? 'true' : half ? 'mixed' : 'false'}" aria-label="${esc(n.text)}" data-a="chk" ${ref}>${d ? I.check : half ? I.dash : ''}</button>`;
+  const tx = `<span class="tx${d ? ' done' : ''}${hp ? ' tap' : ''}"${hp ? ` data-a="tog" ${ref}` : ''}>${esc(n.text)}${hp ? `<span class="ct">${dn}/${kids.length}</span>` : ''}</span>`;
+  const sub = hp && n.open ? `<ul class="parts">${kids.map(c => nodeHTML(i, c, k + 1)).join('')}</ul>` : '';
+  return `<li class="${k ? 'part' : 'item'}${hp ? ' hasp' : ''}${hp && !n.open ? ' shut' : ''}" style="--k:${k}"><div class="row">${tw}${bx}${tx}<button class="ib" data-a="nmenu" ${ref} aria-label="Options for ${esc(n.text)}">${I.more}</button></div>${sub}</li>`;
 }
 
 function listHTML(l) {
   const n = pctOf(l), has = l.items.length > 0;
   return `<header class="bar sub"><button class="ib" data-a="back" aria-label="Back to all lists">${I.back}</button><h1>${esc(l.name)}</h1><span class="hp">${has ? n + '%' : ''}</span></header>
 <div class="prog"><i style="width:${n}%"></i></div>
-<main class="wrap">${has ? `<ul class="tree">${l.items.map(itemHTML).join('')}</ul>` : '<p class="empty">Nothing on this list yet.</p>'}<button class="add" data-a="add">${I.plus}<span>Add item</span></button></main>`;
+<main class="wrap">${has ? `<ul class="tree">${l.items.map(i => nodeHTML(i, i, 0)).join('')}</ul>` : '<p class="empty">Nothing on this list yet.</p>'}<button class="add" data-a="add">${I.plus}<span>Add item</span></button></main>`;
 }
 
 /* ---------- timeline: year -> quarter -> week -> 7 days ---------- */
@@ -510,7 +544,7 @@ function dayRows(start, n) {
     total += es.length;
     const tasks = es.map(e => {
       const nm = namesFor(e);
-      return `<div class="task"><div class="tn"><span>${esc(nm.part || nm.item)}</span><time>${esc(timeOf(e.at))}</time></div><div class="tk"><span class="pill">${esc(nm.list)}</span>${nm.part ? `<span>${esc(nm.item)}</span>` : ''}</div></div>`;
+      return `<div class="task"><div class="tn"><span>${esc(nm.part || nm.item)}</span><time>${esc(timeOf(e.at))}</time></div><div class="tk"><span class="pill c-${nm.color}">${esc(nm.list)}</span>${nm.part ? `<span>${esc(nm.ctx)}</span>` : ''}</div></div>`;
     }).join('');
     html += `<li class="day${es.length ? ' has' : ''}${today ? ' today' : ''}${fut ? ' fut' : ''}"><div class="dt"><b>${date.getDate()}</b><span>${WD[date.getDay()]}</span></div><div class="rail"></div><div class="dy">${tasks}${today && !es.length ? '<p class="none">Nothing yet today</p>' : ''}</div></li>`;
   }
@@ -593,7 +627,7 @@ function render() {
     case 'tn': html = notesHTML(view.w); title = noteTitle(view.w) + ' \u00b7 Lists'; break;
     default: html = homeHTML();
   }
-  $app.className = 'v-' + view.name;
+  $app.className = 'v-' + view.name + (view.name === 'list' ? ' c-' + getList(view.id).color : '');
   $app.innerHTML = html;
   document.title = title;
   $app.querySelectorAll('textarea[data-k]').forEach(ta => ta.addEventListener('input', () => { drafts[ta.dataset.k] = ta.value; }));
@@ -716,35 +750,38 @@ function menu(title, opts, note) {
 }
 
 /* Every change goes through this: "Are you sure?" plus a small sum, so a stray tap can't change anything. */
-function ask({ title, msg, field, ok = 'Confirm', bad = false, done }) {
+function ask({ title, msg, field, colors, ok = 'Confirm', bad = false, done }) {
   const a = 1 + Math.floor(Math.random() * 9), b = 1 + Math.floor(Math.random() * 9);
-  showOv(`<h2>${esc(title)}</h2>${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${field ? `<input class="in" id="f-name" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" maxlength="200" placeholder="${esc(field.ph || '')}" value="${esc(field.value || '')}">` : ''}<div class="math"><b>Are you sure?</b><label class="eq"><span>${a} + ${b} =</span><input id="f-ans" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" maxlength="3" aria-label="Answer to ${a} plus ${b}"></label></div><p class="err" role="alert"></p><div class="acts"><button class="btn" data-x>Cancel</button><button class="btn ${bad ? 'bad' : 'go'}" data-ok>${esc(ok)}</button></div>`);
+  showOv(`<h2>${esc(title)}</h2>${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${field ? `<input class="in" id="f-name" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" maxlength="200" placeholder="${esc(field.ph || '')}" value="${esc(field.value || '')}">` : ''}${colors ? `<div class="sw" role="radiogroup" aria-label="Color">${COLOR_KEYS.map(c => `<button type="button" class="swc c-${c}${c === colors.value ? ' on' : ''}" data-c="${c}" role="radio" aria-checked="${c === colors.value}" aria-label="${COLORS[c]}"></button>`).join('')}</div>` : ''}<div class="math"><b>Are you sure?</b><label class="eq"><span>${a} + ${b} =</span><input id="f-ans" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" maxlength="3" aria-label="Answer to ${a} plus ${b}"></label></div><p class="err" role="alert"></p><div class="acts"><button class="btn" data-x>Cancel</button><button class="btn ${bad ? 'bad' : 'go'}" data-ok>${esc(ok)}</button></div>`);
   const nm = $sh.querySelector('#f-name'), an = $sh.querySelector('#f-ans'), er = $sh.querySelector('.err');
+  let picked = colors ? colors.value : null;
+  $sh.querySelectorAll('.swc').forEach(b => { b.onclick = () => { picked = b.dataset.c; $sh.querySelectorAll('.swc').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); }; });
   const fail = (m, el) => { er.textContent = m; $sh.classList.remove('shake'); void $sh.offsetWidth; $sh.classList.add('shake'); el.focus(); };
   const go = () => {
     let v;
     if (nm) { v = nm.value.trim(); if (!v) return fail('Type a name first.', nm); }
     if (!an.value.trim()) return fail('Answer the sum to confirm.', an);
     if (parseInt(an.value, 10) !== a + b) { an.value = ''; return fail('Not quite. Try again.', an); }
-    closeOv(() => done(v));
+    closeOv(() => done(v, picked));
   };
   if (nm) nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); an.focus(); } });
   an.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   $sh.querySelector('[data-ok]').onclick = go;
   $sh.querySelector('[data-x]').onclick = () => closeOv();
-  if (nm) { nm.focus(); if (field.value) nm.select(); } else an.focus();
+  if (nm) { nm.focus(); if (field.value) nm.select(); } else if (!colors) an.focus();
 }
 
 /* ---------- actions ---------- */
 function addList() {
-  ask({ title: 'New list', field: { ph: 'List name' }, ok: 'Add list', done: name => {
-    const l = { id: uid(), name, items: [] };
+  ask({ title: 'New list', field: { ph: 'List name' }, colors: { value: 'blue' }, ok: 'Add list', done: (name, color) => {
+    const l = { id: uid(), name, color, items: [] };
     state.lists.push(l); save(); go({ name: 'list', id: l.id });
   } });
 }
 function listMenu(l) {
   menu(l.name, [
     { label: 'Rename', icon: I.edit, run: () => ask({ title: 'Rename list', field: { value: l.name, ph: 'List name' }, ok: 'Rename', done: v => { l.name = v; save(); render(); } }) },
+    { label: 'Change color', icon: I.color, run: () => ask({ title: 'List color', msg: l.name, colors: { value: l.color }, ok: 'Save color', done: (v, c) => { l.color = c; save(); render(); } }) },
     { label: 'Delete list', icon: I.trash, bad: true, run: () => {
       const n = l.items.length;
       ask({ title: `Delete ${q(l.name)}?`, msg: (n ? `Its ${plural(n, 'item')} will be deleted too. ` : '') + "This can't be undone.", ok: 'Delete', bad: true, done: () => { state.lists = state.lists.filter(x => x !== l); save(); render(); } });
@@ -756,45 +793,33 @@ function addItem(l) {
     l.items.push({ id: uid(), text: t, done: false, open: true, parts: [] }); save(); render();
   } });
 }
-function checkItem(l, i) {
-  const d = itemDone(i), n = i.parts.length;
+function checkNode(l, i, n) {
+  const d = nodeDone(n), below = n.parts.length ? leaves(n).length : 0;
   ask({
-    title: d ? `Uncheck ${q(i.text)}?` : `Check off ${q(i.text)}?`,
-    msg: n ? (d ? `This also unchecks its ${plural(n, 'part')}.` : `This also checks off its ${plural(n, 'part')}.`) : '',
+    title: d ? `Uncheck ${q(n.text)}?` : `Check off ${q(n.text)}?`,
+    msg: below ? `This also ${d ? 'unchecks' : 'checks off'} everything under it (${plural(below, 'part')}).` : '',
     ok: d ? 'Uncheck' : 'Check off',
     done: () => {
-      if (n) i.parts.forEach(p => { if (p.done === d) { if (d) logUndo(l, i, p); else logDone(l, i, p); } p.done = !d; });
-      else if (d) logUndo(l, i, null); else logDone(l, i, null);
-      i.done = !d; save(); render();
+      leaves(n).forEach(x => { if (x.done === d) { if (d) logUndo(l, i, x); else logDone(l, i, x); } x.done = !d; });
+      n.done = !d; save(); render();
     }
   });
 }
-function checkPart(l, i, p) {
-  ask({ title: p.done ? `Uncheck ${q(p.text)}?` : `Check off ${q(p.text)}?`, ok: p.done ? 'Uncheck' : 'Check off', done: () => {
-    if (p.done) logUndo(l, i, p); else logDone(l, i, p);
-    p.done = !p.done; save(); render();
-  } });
-}
-function itemMenu(l, i) {
-  menu(i.text, [
-    { label: 'Rename', icon: I.edit, run: () => ask({ title: 'Rename item', field: { value: i.text, ph: 'Item name' }, ok: 'Rename', done: v => { i.text = v; save(); render(); } }) },
-    { label: 'Add part', icon: I.plus, run: () => ask({ title: 'Add part', msg: `Under ${q(i.text)}`, field: { ph: 'Part name' }, ok: 'Add', done: t => { i.parts.push({ id: uid(), text: t, done: false }); i.open = true; save(); render(); } }) },
-    { label: 'Delete', icon: I.trash, bad: true, run: () => {
-      const n = i.parts.length;
-      ask({ title: `Delete ${q(i.text)}?`, msg: n ? `Its ${plural(n, 'part')} will be deleted too.` : '', ok: 'Delete', bad: true, done: () => { l.items = l.items.filter(x => x !== i); save(); render(); } });
-    } }
-  ]);
-}
-function partMenu(i, p) {
-  menu(p.text, [
-    { label: 'Rename', icon: I.edit, run: () => ask({ title: 'Rename part', field: { value: p.text, ph: 'Part name' }, ok: 'Rename', done: v => { p.text = v; save(); render(); } }) },
-    { label: 'Delete', icon: I.trash, bad: true, run: () => ask({ title: `Delete ${q(p.text)}?`, ok: 'Delete', bad: true, done: () => {
-      const was = p.done;
-      i.parts = i.parts.filter(x => x !== p);
-      if (!i.parts.length) i.done = was;
+function nodeMenu(l, i, n, k) {
+  const opts = [{ label: 'Rename', icon: I.edit, run: () => ask({ title: k ? 'Rename part' : 'Rename item', field: { value: n.text, ph: 'Name' }, ok: 'Rename', done: v => { n.text = v; save(); render(); } }) }];
+  if (k < MAXD) opts.push({ label: 'Add part', icon: I.plus, run: () => ask({ title: 'Add part', msg: `Under ${q(n.text)}`, field: { ph: 'Part name' }, ok: 'Add', done: t => { n.parts.push({ id: uid(), text: t, done: false, open: true, parts: [] }); n.open = true; save(); render(); } }) });
+  opts.push({ label: 'Delete', icon: I.trash, bad: true, run: () => {
+    const below = countBelow(n);
+    ask({ title: `Delete ${q(n.text)}?`, msg: below ? `Everything under it (${plural(below, 'part')}) will be deleted too.` : '', ok: 'Delete', bad: true, done: () => {
+      if (!k) l.items = l.items.filter(x => x !== n);
+      else {
+        const f = findNode(i, n.id);
+        if (f) { const was = nodeDone(n); f.parent.parts = f.parent.parts.filter(x => x !== n); if (!f.parent.parts.length) f.parent.done = was; }
+      }
       save(); render();
-    } }) }
-  ]);
+    } });
+  } });
+  menu(n.text, opts);
 }
 
 /* ---------- backup ---------- */
@@ -892,7 +917,7 @@ $app.addEventListener('click', e => {
   if (!t) return;
   const a = t.dataset.a, l = view.name === 'list' ? getList(view.id) : null;
   const i = l && t.dataset.i ? l.items.find(x => x.id === t.dataset.i) : null;
-  const p = i && t.dataset.p ? i.parts.find(x => x.id === t.dataset.p) : null;
+  const f = i ? (t.dataset.p ? findNode(i, t.dataset.p) : { node: i, depth: 0 }) : null, n = f ? f.node : null;
   switch (a) {
     case 'open': if (getList(t.dataset.l)) go({ name: 'list', id: t.dataset.l }); break;
     case 'lmenu': { const ll = getList(t.dataset.l); if (ll) listMenu(ll); break; }
@@ -910,11 +935,9 @@ $app.addEventListener('click', e => {
     case 'nsave': if (view.name === 'tn' && t.dataset.k) saveNote(t.dataset.k); break;
     case 'ncancel': if (view.name === 'tn' && t.dataset.k) cancelNote(t.dataset.k); break;
     case 'add': if (l) addItem(l); break;
-    case 'tog': if (i) { i.open = !i.open; save(); render(); } break;
-    case 'chk': if (i) checkItem(l, i); break;
-    case 'pchk': if (p) checkPart(l, i, p); break;
-    case 'imenu': if (i) itemMenu(l, i); break;
-    case 'pmenu': if (p) partMenu(i, p); break;
+    case 'tog': if (n) { n.open = !n.open; save(); render(); } break;
+    case 'chk': if (n) checkNode(l, i, n); break;
+    case 'nmenu': if (n) nodeMenu(l, i, n, f.depth); break;
   }
 });
 
@@ -930,11 +953,9 @@ addEventListener('storage', e => {
 addEventListener('claude:export', e => {
   const rows = [];
   sorted().forEach(l => {
-    if (!l.items.length) rows.push({ List: l.name, Item: '', Part: '', Done: '' });
-    l.items.forEach(i => {
-      rows.push({ List: l.name, Item: i.text, Part: '', Done: itemDone(i) ? 'yes' : 'no' });
-      i.parts.forEach(p => rows.push({ List: l.name, Item: i.text, Part: p.text, Done: p.done ? 'yes' : 'no' }));
-    });
+    if (!l.items.length) rows.push({ List: l.name, Item: '', Done: '' });
+    const walk = (n, path) => { rows.push({ List: l.name, Item: path.concat(n.text).join(' › '), Done: nodeDone(n) ? 'yes' : 'no' }); n.parts.forEach(c => walk(c, path.concat(n.text))); };
+    l.items.forEach(i => walk(i, []));
   });
   try { e.detail.setRows('#app', rows); } catch (er) {}
 });
