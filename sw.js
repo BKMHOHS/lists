@@ -1,5 +1,5 @@
 /* Lists app: offline copy + updates. Cache version follows the app's contents. */
-const CACHE = 'lists-85b9e47ade';
+const CACHE = 'lists-7c2088be53';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

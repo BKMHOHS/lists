@@ -274,6 +274,8 @@ const I = {
   cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4m6-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   left: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   right: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M12 19V6m-6 6 6-6 6 6M5 3h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M12 5v13m-6-6 6 6 6-6M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24"><path d="M7 3h10v18l-5-4-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   color: '<svg viewBox="0 0 24 24"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   note: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -572,6 +574,14 @@ function toggleTrack(n) {
     done: () => { if (n.tracked) { delete n.tracked; delete n.trackedAt; } else { n.tracked = true; n.trackedAt = Date.now(); } save(); render(); }
   });
 }
+function flash(id, center) {
+  const li = $app.querySelector(`li[data-n="${id}"]`);
+  if (!li) return;
+  li.scrollIntoView({ block: center ? 'center' : 'nearest' });
+  const r = li.querySelector(':scope > .row');
+  r.classList.add('flash');
+  setTimeout(() => r.classList.remove('flash'), 1900);
+}
 /* Open the task's list with every level above it expanded, scroll to it and flash it. */
 function reveal(lid, iid, pid) {
   const l = getList(lid), i = l ? l.items.find(x => x.id === iid) : null;
@@ -581,13 +591,7 @@ function reveal(lid, iid, pid) {
   if (f) f.path.forEach(x => { x.open = true; });
   save();
   go({ name: 'list', id: lid });
-  const li = $app.querySelector(`li[data-n="${pid || iid}"]`);
-  if (li) {
-    li.scrollIntoView({ block: 'center' });
-    const r = li.querySelector(':scope > .row');
-    r.classList.add('flash');
-    setTimeout(() => r.classList.remove('flash'), 1900);
-  }
+  flash(pid || iid, true);
 }
 
 /* ---------- timeline: year -> quarter -> week -> 7 days ---------- */
@@ -952,6 +956,15 @@ function nodeMenu(l, i, n, k) {
   const opts = [{ label: 'Rename', icon: I.edit, run: () => ask({ title: k ? 'Rename part' : 'Rename item', field: { value: n.text, ph: 'Name' }, ok: 'Rename', done: v => { n.text = v; save(); render(); } }) }];
   opts.push({ label: n.tracked ? 'Stop tracking' : 'Track', icon: I.bookmark, run: () => toggleTrack(n) });
   opts.push({ label: n.note ? 'Note' : 'Add note', icon: I.note, run: () => closeOv(() => go({ name: 'tn', w: 't-' + n.id })) });
+  /* Add a new task right above or below this one, at the same level. */
+  const addNear = after => ask({ title: after ? 'Add below' : 'Add above', msg: `${after ? 'Below' : 'Above'} ${q(n.text)}`, field: { ph: k ? 'Part name' : 'Item name' }, ok: 'Add', done: t => {
+    const f = k ? findNode(i, n.id) : null, arr = k ? (f ? f.parent.parts : null) : l.items;
+    if (!arr) return;
+    const at = arr.indexOf(n), add = { id: uid(), text: t, done: false, open: true, parts: [] };
+    arr.splice(at < 0 ? arr.length : at + (after ? 1 : 0), 0, add);
+    save(); render(); flash(add.id);
+  } });
+  opts.push({ label: 'Add above', icon: I.up, run: () => addNear(false) }, { label: 'Add below', icon: I.down, run: () => addNear(true) });
   if (k < MAXD) opts.push({ label: 'Add part', icon: I.plus, run: () => ask({ title: 'Add part', msg: `Under ${q(n.text)}`, field: { ph: 'Part name' }, ok: 'Add', done: t => { n.parts.push({ id: uid(), text: t, done: false, open: true, parts: [] }); n.open = true; save(); render(); } }) });
   opts.push({ label: 'Delete', icon: I.trash, bad: true, run: () => {
     const below = countBelow(n);
